@@ -142,9 +142,9 @@ const [fromRepos, written, positions, education, skills] = await Promise.all([
 ]);
 const companies = ranked(written.filter((e) => e.kind === 'company'));
 const projects = ranked([...written.filter((e) => e.kind !== 'company'), ...fromRepos]);
-const { name, headline, intro, summary, location, email, domain, links } = config;
+const { name, headline, intro, summary, location, email, domain, links, orgs = {} } = config;
 
 await mkdir('src/data', { recursive: true });
-await writeFile(OUT, JSON.stringify({ name, headline, intro, summary, location, email, domain, links, companies, projects, positions, education, skills }, null, 2));
+await writeFile(OUT, JSON.stringify({ name, headline, intro, summary, location, email, domain, links, orgs, companies, projects, positions, education, skills }, null, 2));
 
 console.log(`Loaded ${companies.length} companies, ${projects.length} projects (${projects.filter((p) => p.bodyHtml).length} with pages), ${positions.length} roles → ${OUT}`);

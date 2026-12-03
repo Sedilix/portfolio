@@ -1,7 +1,9 @@
 ---
 import Base from '../layouts/Base.astro';
 import Hero from '../components/Hero.astro';
-import ProjectGrid from '../components/ProjectGrid.astro';
+import SectionHead from '../components/SectionHead.astro';
+import Signboards from '../components/Signboards.astro';
+import Postcards from '../components/Postcards.astro';
 import Experience from '../components/Experience.astro';
 import site from '../data/site.json';
 
@@ -10,9 +12,37 @@ const past = site.projects.filter((p) => p.archived);
 ---
 <Base title={site.name} cls="world">
   <Hero slot="hero" />
-  {site.summary && <p class="lead" id="about">{site.summary}</p>}
-  {site.companies.length > 0 && <ProjectGrid title="Companies" projects={site.companies} />}
-  <ProjectGrid title="Builds" projects={current} />
-  {past.length > 0 && <ProjectGrid title="Past builds" projects={past} />}
-  <Experience positions={site.positions} />
+  {site.summary && (
+    <section class="about" id="about">
+      <p class="kicker">About</p>
+      <p class="lead">{site.summary}</p>
+    </section>
+  )}
+  {site.companies.length > 0 && <Signboards companies={site.companies} />}
+  <Postcards title="Builds" kicker="Products I've made" projects={current} />
+  {past.length > 0 && <Postcards title="Past builds" kicker="Archived" projects={past} />}
+  <Experience positions={site.positions} orgs={site.orgs}>
+    <SectionHead slot="head" name="cv" kicker="From LinkedIn" title="Experience" />
+  </Experience>
+  {(site.education.length > 0 || site.skills.length > 0) && (
+    <div class="es">
+      {site.education.length > 0 && (
+        <section>
+          <SectionHead name="education" title="Education" />
+          {site.education.map((e) => (
+            <div class="school">
+              <h3>{e['School Name']}</h3>
+              <p class="meta">{[e['Degree Name'], [e['Start Date'], e['End Date']].filter(Boolean).join(' – ')].filter(Boolean).join(' · ')}</p>
+            </div>
+          ))}
+        </section>
+      )}
+      {site.skills.length > 0 && (
+        <section>
+          <SectionHead name="skills" title="Skills" />
+          <p class="skill-list">{site.skills.map((s) => <span>{s['Name']}</span>)}</p>
+        </section>
+      )}
+    </div>
+  )}
 </Base>

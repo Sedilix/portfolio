@@ -11,7 +11,7 @@ Personal portfolio + CV, generated from my GitHub repos and LinkedIn export. Sta
 - **Companies and hand-written builds:** one file each in `content/`, in the `portfolio.md` format. `kind: company` lists it under Companies; logos go in `public/logos/`.
 - **Experience / education / skills:** CSVs from the LinkedIn export in `/linkedin`.
 - **CV:** `cv.html`, rendered to `cv.pdf` by headless Chromium on every build.
-- **Hero art:** the Merlion and torn paper are SVG in `src/components/Hero.astro`; the shophouse street inside the paper is `public/art/shophouses.webp`, painted by `art/shophouses.py` with [claude-drawing-skill](https://github.com/cloveric/claude-drawing-skill) (needs numpy + Pillow; run it once, commit the image).
+- **Hero art:** the torn paper is SVG in `src/components/Hero.astro`; the street inside it and the Merlion are `public/art/scene.webp` and `public/art/merlion.webp`, painted by `art/singapore.py` with [claude-drawing-skill](https://github.com/cloveric/claude-drawing-skill) (needs numpy + Pillow; run it once, commit the image).
 - **Build:** `build.mjs` writes the data to `src/data/site.json`; Astro renders the pages in `src/pages` into `dist/`.
 
 ## Setup

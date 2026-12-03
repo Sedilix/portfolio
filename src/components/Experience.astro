@@ -1,17 +1,27 @@
 ---
-import { span } from '../lib.js';
+// The CV passes only positions (plain text); the home page also passes orgs, for logos and links.
+import { base, span } from '../lib.js';
 
-const { positions } = Astro.props;
+const { positions, orgs } = Astro.props;
+const initials = (name) => name.split(/\s+/).filter((w) => /^[A-Z]/.test(w)).map((w) => w[0]).join('').slice(0, 3) || name[0];
 ---
 {positions.length > 0 && (
-  <section>
-    <h2>Experience</h2>
-    {positions.map((x) => (
-      <div class="role">
-        <h3>{x['Title']} <span class="muted">· {x['Company Name']}</span></h3>
-        <p class="meta">{[span(x['Started On'], x['Finished On']), x['Location']].filter(Boolean).join(' · ')}</p>
-        {x['Description'] && <p class="description">{x['Description']}</p>}
-      </div>
-    ))}
+  <section class="experience">
+    <slot name="head"><h2>Experience</h2></slot>
+    {positions.map((x) => {
+      const org = orgs?.[x['Company Name']];
+      return (
+        <div class="role">
+          {orgs && (
+            <span class="org-logo" aria-hidden="true">
+              {org?.logo ? <img src={`${base}${org.logo}`} alt="" loading="lazy" /> : <span>{initials(x['Company Name'])}</span>}
+            </span>
+          )}
+          <h3>{x['Title']} <span class="muted">· {org?.url ? <a href={org.url}>{x['Company Name']}</a> : x['Company Name']}</span></h3>
+          <p class="meta">{[span(x['Started On'], x['Finished On']), x['Location']].filter(Boolean).join(' · ')}</p>
+          {x['Description'] && <p class="description">{x['Description']}</p>}
+        </div>
+      );
+    })}
   </section>
 )}

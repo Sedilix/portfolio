@@ -9,7 +9,7 @@ function start() {
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const strands = [...cord.querySelectorAll('g')].map((g) => [...g.querySelectorAll('path')]);
   const N = 12, GRAVITY = 2400, STEP = 1 / 120;
-  let rest, h, segLen, anchors, ropes, T, B, drag = null, dragged = false, tilt = 0, acc = 0, last = 0, time = 0, raf = 0;
+  let rest, h, segLen, anchors, ropes, T, B, drag = null, dragged = false, tilt = 0, tiltX = 0, acc = 0, last = 0, time = 0, raf = 0;
 
   const point = (x, y, w) => ({ x, y, px: x, py: y, w });
   function measure() {
@@ -56,8 +56,10 @@ function start() {
 
   function draw() {
     const angle = Math.atan2(B.y - T.y, B.x - T.x) - Math.PI / 2;
-    tilt += (Math.max(-30, Math.min(30, -(T.x - T.px) * 3)) - tilt) * 0.1;
-    badge.style.transform = `translate(-50%, 0) translate3d(${T.x - rest.x}px, ${T.y - rest.y}px, 0) rotate(${angle}rad) rotateY(${tilt}deg)`;
+    tilt += (Math.max(-50, Math.min(50, -(T.x - T.px) * 4)) - tilt) * 0.1;      // swinging sideways turns the card about its height
+    tiltX += (Math.max(-30, Math.min(30, (T.y - T.py) * 3)) - tiltX) * 0.1;     // and moving up or down about its width
+    badge.style.transform = `translate(-50%, 0) translate3d(${T.x - rest.x}px, ${T.y - rest.y}px, 0) rotate(${angle}rad) rotateY(${tilt}deg) rotateX(${tiltX}deg)`;
+    badge.style.setProperty('--ry', (tilt / 50).toFixed(3));
     ropes.forEach((r, i) => {
       let d = `M${r[0].x} ${r[0].y}`;
       for (let j = 1; j < r.length - 1; j++) d += `Q${r[j].x} ${r[j].y} ${(r[j].x + r[j + 1].x) / 2} ${(r[j].y + r[j + 1].y) / 2}`;

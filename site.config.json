@@ -12,6 +12,17 @@
     "GitHub": "https://github.com/Sedilix",
     "Book a call": "https://calendar.app.google/B47FnbKGAhJaBRa16"
   },
+  "orgs": {
+    "cybrdeck": { "url": "https://cybrdeck.com", "logo": "logos/cybrdeck.png" },
+    "Mamba MVP": { "url": "https://mambamvp.com", "logo": "logos/mamba.png" },
+    "Bookrr.co": { "url": "https://bookrr.co", "logo": "logos/bookrr.png" },
+    "Drape.men": { "url": "https://drape.men", "logo": "logos/drape.svg" },
+    "Muuse.stream": { "url": "https://muuse.stream", "logo": "logos/muuse.svg" },
+    "Eve Count": { "url": "https://evecount.com", "logo": "logos/evecount.png" },
+    "SheBuilds": { "url": "https://shebuilds.lovable.app", "logo": "logos/shebuilds.svg" },
+    "Ministry of Defence of Singapore": { "url": "https://www.mindef.gov.sg" },
+    "Republic Polytechnic": { "url": "https://www.rp.edu.sg" }
+  },
   "extraRepos": [],
   "exclude": ["SafeSpot-SG", "Auvira-LandingPage", "portfolio", "DaveFartRocket", "ELID", "MMD", "CYbrdeck-Hackathon-Voting-System"]
 }

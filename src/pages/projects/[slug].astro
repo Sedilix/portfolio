@@ -1,26 +1,46 @@
 ---
+import '@fontsource-variable/fraunces/opsz.css';
+import '@fontsource/figtree/latin-400.css';
+import '@fontsource/figtree/latin-600.css';
+import '@fontsource/figtree/latin-700.css';
+import '../../world.css';
 import Base from '../../layouts/Base.astro';
 import ProjectMeta from '../../components/ProjectMeta.astro';
 import site from '../../data/site.json';
-import { base } from '../../lib.js';
+import { base, seals, icon, tornTop } from '../../lib.js';
 
-// Only repos with a portfolio.md get their own page.
+// Pages exist for entries with a write-up (a portfolio.md, or a body in content/).
 export function getStaticPaths() {
-  return site.projects.filter((p) => p.bodyHtml).map((p) => ({ params: { slug: p.slug }, props: { project: p } }));
+  const pages = site.projects.filter((p) => p.bodyHtml);
+  return pages.map((p, i) => ({ params: { slug: p.slug }, props: { project: p, next: pages[(i + 1) % pages.length] } }));
 }
 
-const { project: p } = Astro.props;
+const { project: p, next } = Astro.props;
+const host = (url) => new URL(url).hostname.replace(/^www\./, '');
 ---
-<Base title={`${p.title} · ${site.name}`}>
-  <p><a href={base}>← {site.name}</a></p>
-  <header>
-    <h1>{p.title}</h1>
-    <p class="lead">{p.tagline}</p>
-    <ProjectMeta project={p} />
-    <nav>
-      {p.live && <a href={p.live}>Live</a>}
-      {p.repo && <a href={p.repo}>Source</a>}
-    </nav>
+<Base title={`${p.title} · ${site.name}`} cls="world project-page">
+  <header slot="hero" class="project-hero">
+    <div class="beam" aria-hidden="true"></div>
+    <p class="crumbs"><a href={base}>← {site.name}</a></p>
+    <div class="inner">
+      {p.logo && <img class="logo" src={`${base}${p.logo}`} alt="" height="56" />}
+      <p class="kicker">Build</p>
+      <h1>{p.title}</h1>
+      <p class="tagline">{p.tagline}</p>
+      <ProjectMeta project={p} />
+      <p class="actions">
+        {p.live && <a class="cartouche" href={p.live}>Visit {host(p.live)}</a>}
+        {p.repo && <a class="cartouche" href={p.repo}>Source on GitHub</a>}
+      </p>
+    </div>
+    {seals[p.status] && <img class="seal" src={seals[p.status]} alt={`Status: ${p.status}`} width="64" height="64" />}
   </header>
-  <article class="prose" set:html={p.bodyHtml} />
+  <div class="sheet-wrap">
+    <article class="sheet prose" style={`clip-path: ${tornTop(p.slug.length)}`} set:html={p.bodyHtml} />
+  </div>
+  {next && next.slug !== p.slug && (
+    <p class="next-project">
+      <a href={`${base}projects/${next.slug}.html`}><span class="kicker">Next build</span>{next.title}<span class="kamon" set:html={icon('next')} /></a>
+    </p>
+  )}
 </Base>
