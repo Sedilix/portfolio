@@ -1,14 +1,15 @@
 {
   "github": "Sedilix",
-  "name": "Ben Li",
-  "headline": "",
-  "summary": "",
+  "name": "Benjamin Lim",
+  "headline": "Co-Founder & CTO, cybrdeck | Founder, Drape.men & Muuse.stream | Co-Founder, Eve Count & Bookrr.co | Tech Advisor, Mamba MVP | Mentor, SheBuilds",
+  "summary": "From producing music with local artists like Made With Monsters, being a Military Expert in the RSAF to building tools and apps for personal use. Co-founded Evecount to bring a comprehensive builders package from scratch to MVP to market.",
   "location": "Singapore",
   "email": "",
   "domain": "",
   "links": {
     "LinkedIn": "https://www.linkedin.com/in/sedilix",
-    "GitHub": "https://github.com/Sedilix"
+    "GitHub": "https://github.com/Sedilix",
+    "Book a call": "https://calendar.app.google/B47FnbKGAhJaBRa16"
   },
   "extraRepos": [],
   "exclude": ["SafeSpot-SG", "Auvira-LandingPage"]
