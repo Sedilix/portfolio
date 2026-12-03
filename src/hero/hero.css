@@ -1,0 +1,111 @@
+/* The page below the hero: washi paper by day, night indigo when the system is dark. */
+body.world {
+  --bg: #f4ecdc; --fg: #1f2a44; --muted: #4f5a76; --line: rgba(31, 42, 68, .18); --card: rgba(255, 255, 255, .38); --accent: #9d2f23;
+  --serif: 'Shippori Mincho', 'Hiragino Mincho ProN', 'Yu Mincho', serif;
+  --tile: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' fill='%23f3ead6'/%3E%3Cpath d='M20 4L24 16L36 20L24 24L20 36L16 24L4 20L16 16Z' fill='%232f5f9e'/%3E%3Ccircle cx='20' cy='20' r='4' fill='%23c8402f'/%3E%3Cpath d='M0 0h8a8 8 0 0 1-8 8zM40 0v8a8 8 0 0 1-8-8zM0 40v-8a8 8 0 0 1 8 8zM40 40h-8a8 8 0 0 1 8-8z' fill='%233c8a6e'/%3E%3C/svg%3E");
+  font-family: 'Zen Kaku Gothic New', system-ui, sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  body.world { --bg: #141a2b; --fg: #f4ecdc; --muted: #abb3ca; --line: rgba(244, 236, 220, .16); --card: rgba(255, 255, 255, .045); --accent: #ee9284; }
+}
+body.world h1, body.world h2, body.world h3 { font-family: var(--serif); }
+/* A band of Peranakan tiles between the hero and the page. */
+body.world main::before { content: ''; display: block; height: 24px; margin: -4rem calc(50% - 50vw) 3rem; background: var(--tile) 0 0 / 24px 24px; }
+body.world { overflow-x: clip; } /* 100vw includes the scrollbar */
+
+/* The hero is always night: a dark room with one beam of light. */
+.hero {
+  --x: 30%; --y: 19%; --card-w: clamp(250px, 21vw, 300px);
+  position: relative; height: 100vh; height: 100svh; min-height: 620px; overflow: hidden; isolation: isolate;
+  background: radial-gradient(110% 90% at 78% 28%, #1b2242, #0c1022 72%); color: #ebe1cb;
+  perspective: 1400px;
+}
+.hero a { color: #e0bd73; }
+.hero a:focus-visible { outline: 3px solid #e0bd73; outline-offset: 3px; }
+
+.beam { position: absolute; inset: 0; filter: blur(30px); mix-blend-mode: screen; pointer-events: none; z-index: 1; }
+.beam::before {
+  content: ''; position: absolute; inset: 0;
+  clip-path: polygon(68% 0, 104% 0, 90% 80%, 52% 80%);
+  background: linear-gradient(to bottom, rgba(255, 238, 200, .26), rgba(255, 238, 200, .12) 75%, rgba(255, 238, 200, 0));
+}
+.art { position: absolute; top: 0; right: 7vw; height: 84%; aspect-ratio: 4 / 5; overflow: visible; z-index: 2; }
+
+.grain {
+  position: absolute; inset: 0; pointer-events: none; z-index: 4; mix-blend-mode: soft-light; opacity: .5;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.7 .45' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .55 0 0 0 0 .47 0 0 0 0 .34 0 0 0 .55 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+.mark, .intro { position: absolute; top: 28px; margin: 0; z-index: 5; font-size: .82rem; line-height: 1.5; }
+.mark {
+  left: 32px; width: 46px; height: 46px; display: grid; place-items: center;
+  font: 600 1.15rem var(--serif); color: #10152a; background: linear-gradient(140deg, #f0d898, #b8893c);
+}
+.intro { left: 96px; max-width: 15rem; }
+
+.name {
+  position: absolute; left: 0; right: 0; bottom: -.08em; margin: 0; z-index: 3;
+  font-size: 14.4vw; line-height: .9; letter-spacing: -.02em; white-space: nowrap; text-align: center;
+  background: linear-gradient(180deg, #f6e3ad, #cf9e48 55%, #9b6c28); -webkit-background-clip: text; background-clip: text; color: transparent;
+}
+
+/* The lanyard: two red silk strands. JS draws them; without JS a straight cord stands in. */
+.cord { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; z-index: 6; }
+.cord path { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.strand { stroke: #b3261e; stroke-width: 9; }
+.strand-twist { stroke: #6e130e; stroke-width: 9; stroke-dasharray: 2 5; opacity: .55; }
+.strand-shadow { stroke: #000; stroke-width: 9; opacity: .32; transform: translate(14px, 22px); filter: blur(4px); }
+
+.badge {
+  position: absolute; left: var(--x); top: var(--y); width: var(--card-w); z-index: 7;
+  transform: translate(-50%, 0); transform-origin: 50% 0; touch-action: none; user-select: none; cursor: grab;
+}
+.badge::before { content: ''; position: absolute; left: calc(50% - 4px); bottom: 100%; width: 8px; height: 100vh; background: #b3261e; }
+.hero.live .badge::before { display: none; }
+.hero.dragging .badge { cursor: grabbing; }
+.clasp { display: block; width: 34px; height: 44px; margin: 0 auto -6px; position: relative; z-index: 1; }
+
+/* The badge sleeve is liquid glass: Chromium bends what is behind it, other browsers blur it. */
+.sleeve {
+  position: relative; padding: 36px 10px 10px; border-radius: 18px;
+  background: linear-gradient(160deg, rgba(255, 255, 255, .24), rgba(255, 255, 255, .05) 42%, rgba(255, 255, 255, .14));
+  border: 1px solid rgba(255, 255, 255, .5);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .75), inset 0 0 18px rgba(255, 255, 255, .1), 0 34px 60px rgba(0, 0, 0, .5);
+  -webkit-backdrop-filter: blur(2px) saturate(1.5);
+  backdrop-filter: blur(2px) saturate(1.5);
+  backdrop-filter: url(#lens) blur(1px) saturate(1.5);
+}
+.sleeve::before { content: ''; position: absolute; top: 13px; left: calc(50% - 30px); width: 60px; height: 9px; border-radius: 5px; background: rgba(5, 8, 20, .55); box-shadow: inset 0 1px 2px rgba(0, 0, 0, .6); }
+.sleeve::after { content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; background: linear-gradient(115deg, transparent 30%, rgba(255, 255, 255, .22) 45%, transparent 55%); }
+
+.card {
+  background: #f4ecda; color: #1c2440; border-radius: 9px; padding: 34px 20px 18px; position: relative; overflow: hidden;
+  box-shadow: 0 1px 0 rgba(0, 0, 0, .15);
+}
+.card::before { content: ''; position: absolute; top: 0; left: 0; right: 0; height: 18px; background: var(--tile) 0 0 / 18px 18px; border-bottom: 1px solid #c9b98f; }
+.card-top { display: flex; justify-content: space-between; align-items: center; font-size: .66rem; font-weight: 700; letter-spacing: .16em; text-transform: uppercase; color: #9d2f23; }
+.card-top img { transform: rotate(-6deg); }
+.card-name { font: 600 2.5rem/.95 var(--serif); margin: .7rem 0 1.1rem; letter-spacing: -.01em; }
+.card-name span { color: #b3261e; }
+.label { font: italic 600 .7rem var(--serif); color: #6b6250; margin: .55rem 0 .1rem; }
+.value { font-size: .8rem; margin: 0; }
+.chips { display: flex; flex-wrap: wrap; gap: .3rem; margin: .2rem 0 .9rem; }
+.hero .chips a { font-size: .68rem; font-weight: 700; padding: .16rem .6rem; border-radius: 999px; color: #f4ecda; text-decoration: none; }
+.chips .ink { background: #1c2440; } .chips .red { background: #b3261e; } .chips .jade { background: #2d6a5a; }
+.card-links { display: flex; flex-wrap: wrap; gap: .25rem .8rem; border-top: 1px dashed #c9b98f; padding-top: .65rem; font-size: .74rem; font-weight: 700; }
+.hero .card-links a { color: #1c2440; text-decoration: underline; text-decoration-color: #b3261e; text-underline-offset: 3px; }
+
+/* Portrait phones: smaller badge, art pushed right, the name on two lines. */
+@media (max-aspect-ratio: 4/5) {
+  .hero { --x: 34%; --y: 13%; --card-w: min(48vw, 220px); min-height: 640px; }
+  .art { right: -30vw; height: 62%; }
+  .mark { left: 16px; top: 18px; width: 40px; height: 40px; }
+  .intro { top: auto; left: 16px; right: 16px; bottom: calc(36vw + 28px); max-width: none; font-size: .8rem; }
+  .name { font-size: 21vw; white-space: normal; text-align: left; padding-left: 4vw; line-height: .86; bottom: .04em; }
+  .card { padding: 26px 12px 12px; }
+  .card-top { font-size: .56rem; letter-spacing: .1em; }
+  .card-name { font-size: 1.6rem; }
+  .card-top img { width: 28px; height: 28px; }
+  .chips a { font-size: .6rem; }
+  .card-links { font-size: .66rem; gap: .2rem .6rem; }
+}

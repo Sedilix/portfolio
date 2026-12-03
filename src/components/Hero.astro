@@ -1,0 +1,160 @@
+---
+// First page. Layout: an ID badge on a lanyard, swinging over a giant name.
+// Art: a torn strip of paper in a beam of light, revealing an ink drawing of Singapore
+// (skyline, Peranakan shophouses, the Merlion). All text is real HTML; JS only swings the badge.
+import '@fontsource/shippori-mincho/latin-600.css';
+import '@fontsource/zen-kaku-gothic-new/latin-400.css';
+import '@fontsource/zen-kaku-gothic-new/latin-700.css';
+import '../hero/hero.css';
+import site from '../data/site.json';
+import { base } from '../lib.js';
+import seal from '../../design/icons/seal-active.svg?url';
+
+const INK = '#1c2440';
+const f = (n) => +n.toFixed(1);
+const path = (pts) => `M${pts.map(([x, y]) => `${f(x)} ${f(y)}`).join('L')}Z`;
+
+// A torn paper edge along a closed outline: small random jags plus a slow wobble.
+function torn(corners, seed, amp) {
+  let s = seed * 9973 + 7;
+  const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
+  const pts = [];
+  const ring = [...corners, corners[0]];
+  for (let i = 0; i < corners.length; i++) {
+    const [x0, y0] = ring[i], [x1, y1] = ring[i + 1];
+    const len = Math.hypot(x1 - x0, y1 - y0), n = Math.max(1, Math.round(len / 7));
+    for (let k = 0; k < n; k++) {
+      const t = k / n, j = (rnd() - 0.5) * amp + Math.sin((i * 31 + k) * 0.45 + seed) * amp * 0.9;
+      pts.push([x0 + (x1 - x0) * t - ((y1 - y0) / len) * j, y0 + (y1 - y0) * t + ((x1 - x0) / len) * j]);
+    }
+  }
+  return path(pts);
+}
+const strip = [[560, -40], [480, 220], [400, 470], [300, 700], [250, 860], [560, 860], [600, 700], [680, 480], [770, 260], [840, -40]];
+
+const now = site.positions[0];
+const links = [...Object.entries(site.links ?? {}), ['CV', `${base}cv.pdf`]];
+const tones = ['ink', 'red', 'jade'];
+---
+<section class="hero" aria-labelledby="hero-name">
+  <div class="beam" aria-hidden="true"></div>
+
+  <svg class="art" viewBox="0 0 800 1000" aria-hidden="true" focusable="false">
+    <defs>
+      <clipPath id="strip"><path d={torn(strip, 1, 8)} /></clipPath>
+      <linearGradient id="paper" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f4ead1" /><stop offset="1" stop-color="#e4d2aa" /></linearGradient>
+      <linearGradient id="jet" gradientUnits="userSpaceOnUse" x1="311" y1="526" x2="40" y2="900">
+        <stop offset="0" stop-color="#f4fbfd" stop-opacity=".95" /><stop offset=".55" stop-color="#cfe7f1" stop-opacity=".55" /><stop offset="1" stop-color="#cfe7f1" stop-opacity="0" />
+      </linearGradient>
+      <linearGradient id="mane" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#f6f0e2" /><stop offset="1" stop-color="#d5cab2" /></linearGradient>
+      <linearGradient id="shade" x1="0" y1="0" x2="1" y2="0"><stop offset=".45" stop-color={INK} stop-opacity="0" /><stop offset="1" stop-color={INK} stop-opacity=".28" /></linearGradient>
+      <radialGradient id="pool"><stop offset="0" stop-color="#fff3d6" stop-opacity=".7" /><stop offset="1" stop-color="#fff3d6" stop-opacity="0" /></radialGradient>
+      <pattern id="scales" width="56" height="34" patternUnits="userSpaceOnUse">
+        <rect width="56" height="34" fill="#f6f0e2" />
+        <path d="M-14 0A14 14 0 0 0 14 0A14 14 0 0 0 42 0A14 14 0 0 0 70 0M0 17A14 14 0 0 0 28 17A14 14 0 0 0 56 17M-14 34A14 14 0 0 0 14 34A14 14 0 0 0 42 34A14 14 0 0 0 70 34" fill="none" stroke={INK} stroke-width="2.4" />
+      </pattern>
+      <pattern id="mosaic" width="8" height="8" patternUnits="userSpaceOnUse"><path d="M0 0H8V8" fill="none" stroke="#fff" stroke-opacity=".22" /></pattern>
+      <clipPath id="plinth"><path d="M228 880V850C228 820 250 798 282 798C306 798 318 820 302 832C292 840 278 832 284 822C330 812 380 832 430 822C480 812 530 830 580 818C612 811 640 820 652 842V880Z" /></clipPath>
+      <filter id="lift" x="-30%" y="-20%" width="160%" height="140%"><feDropShadow dx="0" dy="14" stdDeviation="16" flood-color="#000" flood-opacity=".55" /></filter>
+    </defs>
+
+    <ellipse cx="380" cy="886" rx="340" ry="38" fill="url(#pool)" />
+
+    <!-- The torn strip: a white fibrous rim under the paper, then the scene clipped to the paper. -->
+    <g filter="url(#lift)">
+      <path d={torn(strip, 2, 14)} fill="#fbf5e4" />
+      <g clip-path="url(#strip)">
+        <rect x="200" y="-60" width="660" height="940" fill="url(#paper)" />
+        <!-- Painted with claude-drawing-skill's Colour Town style: see art/shophouses.py. -->
+        <image href={`${base}art/shophouses.webp`} x="230" y="-40" width="620" height="910" preserveAspectRatio="none" />
+      </g>
+    </g>
+
+    <!-- The Merlion: original ink drawing, in profile, larger than the paper it stands on. -->
+    <g transform="translate(110 299) scale(.66)" stroke={INK} stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round" filter="url(#lift)">
+      <path d="M395 400C372 470 360 560 362 640C364 720 380 790 398 840H610C628 770 640 690 636 610C632 540 620 470 600 430Z" fill="url(#scales)" />
+      <path d="M395 400C372 470 360 560 362 640C364 720 380 790 398 840H610C628 770 640 690 636 610C632 540 620 470 600 430Z" fill="url(#shade)" stroke="none" />
+      <path d="M470 640C520 630 560 665 555 710C550 750 505 760 485 735C468 712 485 690 505 695C520 700 520 718 507 720" fill="#f6f0e2" />
+      <circle cx="503" cy="712" r="8" fill={INK} stroke="none" />
+      <path d="M400 835C360 780 330 700 322 620C316 560 322 500 336 465C350 470 372 500 380 540C392 600 395 660 398 720Z" fill="#f6f0e2" />
+      <path d="M398 820C370 740 345 640 340 480M398 780C380 700 365 610 362 510M336 465C320 455 305 460 304 475C303 490 318 492 324 482" fill="none" stroke-width="2.2" />
+      <path d="M420 215C450 180 560 175 605 225C640 265 640 330 645 400L655 495L620 478L612 525L578 505L566 548L532 526L520 565L486 540L470 578L440 548L428 470C420 440 405 420 395 405Z" fill="url(#mane)" />
+      <path d="M470 230C495 300 500 380 486 540M510 215C540 300 545 400 532 526M555 215C585 300 590 410 578 505M600 240C620 320 625 420 620 478" fill="none" stroke-width="2.2" />
+      <path d="M445 228C450 205 470 200 478 218C470 228 458 232 445 228Z" fill="#e8dfcc" />
+      <path d="M440 225C410 222 385 238 370 255C352 262 330 270 312 282C298 288 292 300 298 310C300 318 296 326 304 330L368 342C345 348 318 350 306 356C300 366 312 380 330 386C350 392 380 400 400 405C420 380 440 330 445 290C448 260 450 238 440 225Z" fill="#f6f0e2" />
+      <path d="M304 330L368 342L306 356C302 348 300 338 304 330Z" fill="#2a1f2a" stroke-width="2" />
+      <path d="M312 331L316 342M320 354L322 345" stroke="#f6f0e2" stroke-width="3" />
+      <ellipse cx="298" cy="299" rx="6" ry="5" fill={INK} stroke="none" />
+      <path d="M362 268Q378 258 394 266Q380 276 362 268Z" fill="#f6f0e2" stroke-width="2" />
+      <circle cx="381" cy="267" r="3.2" fill={INK} stroke="none" />
+      <path d="M352 258Q375 245 402 255M318 300Q330 312 345 318M400 300Q395 340 380 370M422 288Q416 350 402 398" fill="none" stroke-width="2.2" />
+      <path d="M228 880V850C228 820 250 798 282 798C306 798 318 820 302 832C292 840 278 832 284 822C330 812 380 832 430 822C480 812 530 830 580 818C612 811 640 820 652 842V880Z" fill="#1e3a6e" />
+      <g clip-path="url(#plinth)" stroke="none">
+        {['#2f63a4', '#9cc0dd', '#1e3a6e', '#3d78b8'].map((c, i) => (
+          <path d={`M200 ${838 + i * 11}C330 ${826 + i * 11} 380 ${846 + i * 11} 430 ${836 + i * 11}C480 ${826 + i * 11} 560 ${846 + i * 11} 680 ${832 + i * 11}V900H200Z`} fill={c} />
+        ))}
+        <rect x="200" y="790" width="480" height="110" fill="url(#mosaic)" />
+      </g>
+      <path d="M228 880V850C228 820 250 798 282 798C306 798 318 820 302 832C292 840 278 832 284 822C330 812 380 832 430 822C480 812 530 830 580 818C612 811 640 820 652 842V880Z" fill="none" />
+    </g>
+
+    <!-- The water arc leaves the paper and fades into the dark. -->
+    <path d="M311 522C240 508 150 540 90 640C55 700 40 790 38 900H58C62 795 80 712 112 655C165 562 245 532 311 530Z" fill="url(#jet)" />
+    <path d="M309 526C235 520 150 560 100 650C70 710 55 790 50 880" fill="none" stroke="#fff" stroke-opacity=".5" stroke-width="1.4" stroke-dasharray="26 12" />
+
+    <!-- A lone visitor in the light. -->
+    <g transform="translate(205 878)">
+      <ellipse cy="2" rx="18" ry="3" fill="#000" opacity=".45" />
+      <circle cy="-46" r="8" fill={INK} />
+      <path d="M-9-36C-12-18-13 0-11 0H11C12-18 10-30 8-36C3-40-4-40-9-36Z" fill="#2f5aa0" stroke={INK} stroke-width="1.2" />
+    </g>
+  </svg>
+
+  <div class="grain" aria-hidden="true"></div>
+
+  <p class="mark" aria-hidden="true">BL</p>
+  <p class="intro">{site.intro} <a href="#about">[more]</a></p>
+  <h1 id="hero-name" class="name">{site.name}</h1>
+
+  <svg class="cord" aria-hidden="true" focusable="false">
+    {[0, 1].map(() => (
+      <g><path class="strand-shadow" /><path class="strand" /><path class="strand-twist" /></g>
+    ))}
+  </svg>
+
+  <div class="badge">
+    <svg class="clasp" viewBox="0 0 34 44" aria-hidden="true">
+      <circle cx="17" cy="9" r="7" fill="none" stroke="#c9ccd2" stroke-width="3" />
+      <path d="M11 16H23L21 40H13Z" fill="#b9bcc3" stroke="#6b6f78" stroke-width="1" />
+    </svg>
+    <div class="sleeve">
+      <article class="card">
+        <div class="card-top">
+          <span>Singapore · Builder</span>
+          <img src={seal} alt="Status: active" width="40" height="40" draggable="false" />
+        </div>
+        <p class="card-name" aria-hidden="true">{site.name.split(' ')[0]}<br><span>{site.name.split(' ').slice(1).join(' ')}</span></p>
+        {now && (
+          <>
+            <p class="label">Currently</p>
+            <p class="value">{now['Title']}, {now['Company Name']}</p>
+          </>
+        )}
+        <p class="label">Companies</p>
+        <p class="chips">{site.companies.map((c, i) => <a class={tones[i % 3]} href={c.live} draggable="false">{c.title}</a>)}</p>
+        <nav class="card-links" aria-label="Profiles">{links.map(([label, url]) => <a href={url} draggable="false">{label}</a>)}</nav>
+      </article>
+    </div>
+  </div>
+
+  <svg width="0" height="0" class="defs" aria-hidden="true">
+    <filter id="lens" x="0" y="0" width="100%" height="100%">
+      <feTurbulence type="fractalNoise" baseFrequency=".012 .018" numOctaves="2" seed="4" />
+      <feDisplacementMap in="SourceGraphic" scale="22" xChannelSelector="R" yChannelSelector="G" />
+    </filter>
+  </svg>
+</section>
+
+<script>
+  import '../hero/badge.js';
+</script>

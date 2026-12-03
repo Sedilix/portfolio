@@ -14,6 +14,7 @@ const { title, cls } = Astro.props;
     <meta name="description" content={site.headline}>
   </head>
   <body class={cls}>
+    <slot name="hero" />
     <main><slot /></main>
     <footer>Built from GitHub + LinkedIn · updated {monthYear(Date.now())}</footer>
   </body>

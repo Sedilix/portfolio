@@ -22,6 +22,9 @@ nav { display: flex; flex-wrap: wrap; gap: 1rem; margin-top: 1rem; }
 .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 1.1rem 1.2rem; backdrop-filter: blur(8px); }
 .tags { display: flex; flex-wrap: wrap; gap: .4rem; }
 .tags span { font-size: .75rem; border: 1px solid var(--line); border-radius: 999px; padding: .05rem .55rem; color: var(--muted); }
+.logo { display: block; margin-bottom: .75rem; }
+.logo img { display: block; height: 36px; width: auto; max-width: 170px; border-radius: 6px; }
+.out { display: flex; flex-wrap: wrap; gap: 1rem; font-size: .85rem; margin-top: .6rem; }
 .role { margin-bottom: 1.25rem; }
 .description { white-space: pre-line; } /* keeps LinkedIn line breaks */
 .prose h2 { font-size: 1.15rem; text-transform: none; letter-spacing: 0; color: var(--fg); margin-top: 2.25rem; }

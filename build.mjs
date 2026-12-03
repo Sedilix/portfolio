@@ -1,6 +1,6 @@
 // Data layer: your GitHub repos (API) + LinkedIn export CSVs in /linkedin + site.config.json
 // -> src/data/site.json, which the Astro pages render.
-import { readFile, writeFile, mkdir } from 'node:fs/promises';
+import { readFile, writeFile, mkdir, readdir } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { marked } from 'marked';
 
@@ -114,16 +114,37 @@ async function loadProjects() {
       summaryHtml: summary && summary !== tagline ? marked.parseInline(summary) : '',
     });
   }
-  return projects.sort((a, b) => b.featured - a.featured || a.order - b.order || b.updated.localeCompare(a.updated));
+  return projects;
 }
 
+// Hand-written entries in /content (same format as portfolio.md): companies, and builds without a public repo.
+async function loadWritten() {
+  const files = existsSync('content') ? (await readdir('content')).filter((f) => f.endsWith('.md')) : [];
+  const entries = await Promise.all(files.map(async (file) => {
+    const { data, body } = frontmatter(await readFile(`content/${file}`, 'utf8'));
+    return {
+      slug: file.slice(0, -3), kind: data.kind ?? 'build', role: data.role ?? '', hidden: !!data.hidden,
+      title: data.title ?? file.slice(0, -3), tagline: data.tagline ?? '', status: data.status ?? '', tags: data.tags ?? [],
+      language: null, repo: data.repo ?? null, live: data.live ?? null, logo: data.logo ?? null, logoDark: data.logoDark ?? null,
+      updated: '', featured: !!data.featured, order: data.order ?? 999, archived: data.status === 'archived',
+      bodyHtml: body.trim() ? marked.parse(body) : null,
+      summaryHtml: data.summary ? marked.parseInline(data.summary) : '',
+    };
+  }));
+  return entries.filter((e) => !e.hidden);
+}
+
+const ranked = (list) => list.sort((a, b) => b.featured - a.featured || a.order - b.order || b.updated.localeCompare(a.updated));
+
 // ---------- write ----------
-const [projects, positions, education, skills] = await Promise.all([
-  loadProjects(), linkedin('Positions.csv'), linkedin('Education.csv'), linkedin('Skills.csv'),
+const [fromRepos, written, positions, education, skills] = await Promise.all([
+  loadProjects(), loadWritten(), linkedin('Positions.csv'), linkedin('Education.csv'), linkedin('Skills.csv'),
 ]);
-const { name, headline, summary, location, email, domain, links } = config;
+const companies = ranked(written.filter((e) => e.kind === 'company'));
+const projects = ranked([...written.filter((e) => e.kind !== 'company'), ...fromRepos]);
+const { name, headline, intro, summary, location, email, domain, links } = config;
 
 await mkdir('src/data', { recursive: true });
-await writeFile(OUT, JSON.stringify({ name, headline, summary, location, email, domain, links, projects, positions, education, skills }, null, 2));
+await writeFile(OUT, JSON.stringify({ name, headline, intro, summary, location, email, domain, links, companies, projects, positions, education, skills }, null, 2));
 
-console.log(`Loaded ${projects.length} projects (${projects.filter((p) => p.bodyHtml).length} with pages), ${positions.length} roles → ${OUT}`);
+console.log(`Loaded ${companies.length} companies, ${projects.length} projects (${projects.filter((p) => p.bodyHtml).length} with pages), ${positions.length} roles → ${OUT}`);

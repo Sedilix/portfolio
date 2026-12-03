@@ -5,7 +5,7 @@ import Experience from '../components/Experience.astro';
 import site from '../data/site.json';
 import { span } from '../lib.js';
 
-const projects = site.projects.filter((p) => !p.archived && (p.featured || p.bodyHtml));
+const projects = site.projects.filter((p) => !p.archived && p.featured);
 ---
 <Base title={`${site.name} · CV`} cls="cv">
   <header>
@@ -28,7 +28,7 @@ const projects = site.projects.filter((p) => !p.archived && (p.featured || p.bod
         <div class="role">
           <h3>{p.title}{p.live && <span class="muted"> · {p.live}</span>}</h3>
           <p>{p.tagline}</p>
-          <p class="meta">{[p.language, ...p.tags].filter(Boolean).join(' · ')}</p>
+          {(p.language || p.tags.length > 0) && <p class="meta">{[p.language, ...p.tags].filter(Boolean).join(' · ')}</p>}
         </div>
       ))}
     </section>
