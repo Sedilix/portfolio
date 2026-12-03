@@ -1,0 +1,20 @@
+---
+import '../../style.css';
+import site from '../data/site.json';
+import { monthYear } from '../lib.js';
+
+const { title, cls } = Astro.props;
+---
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <title>{title}</title>
+    <meta name="description" content={site.headline}>
+  </head>
+  <body class={cls}>
+    <main><slot /></main>
+    <footer>Built from GitHub + LinkedIn · updated {monthYear(Date.now())}</footer>
+  </body>
+</html>

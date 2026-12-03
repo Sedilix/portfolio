@@ -10,6 +10,7 @@ Personal portfolio + CV, generated from my GitHub repos and LinkedIn export. Sta
   - Archived → "Past builds". `hidden: true` in `portfolio.md` or `exclude` in config → left out.
 - **Experience / education / skills:** CSVs from the LinkedIn export in `/linkedin`.
 - **CV:** `cv.html`, rendered to `cv.pdf` by headless Chromium on every build.
+- **Build:** `build.mjs` writes the data to `src/data/site.json`; Astro renders the pages in `src/pages` into `dist/`.
 
 ## Setup
 
@@ -17,12 +18,14 @@ Personal portfolio + CV, generated from my GitHub repos and LinkedIn export. Sta
 2. Push to a **public** repo, then Settings → Pages → Source: **GitHub Actions**.
 3. Optional, for private repos: create a fine-grained token (all repositories, read-only *Contents* + *Metadata*) and save it as the repo secret `PORTFOLIO_TOKEN`.
 4. Optional, for org repos: add `"org/repo"` entries to `extraRepos` (the token needs access to that org).
-5. Custom domain: set `domain` in config and point DNS at GitHub Pages.
+5. Custom domain: set `domain` in config, enter it under Settings → Pages, and point DNS at GitHub Pages.
 
 ## Local
+
+Needs Node 24.
 
 ```sh
 npm install && npx playwright install chromium
 GITHUB_TOKEN=$(gh auth token) npm run build && npm run pdf
-open dist/index.html
+npm run preview   # serves dist/ at http://localhost:4321/portfolio/
 ```

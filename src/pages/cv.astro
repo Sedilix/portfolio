@@ -1,0 +1,53 @@
+---
+// Plain static HTML, no JS, real text: this page is what pdf.mjs turns into cv.pdf.
+import Base from '../layouts/Base.astro';
+import Experience from '../components/Experience.astro';
+import site from '../data/site.json';
+import { span } from '../lib.js';
+
+const projects = site.projects.filter((p) => !p.archived && (p.featured || p.bodyHtml));
+---
+<Base title={`${site.name} · CV`} cls="cv">
+  <header>
+    <h1>{site.name}</h1>
+    <p class="lead">{site.headline}</p>
+    <p class="meta">{[site.location, site.email, site.domain].filter(Boolean).join(' · ')}</p>
+    <p class="meta">{Object.values(site.links ?? {}).join(' · ')}</p>
+  </header>
+  {site.summary && (
+    <section>
+      <h2>Summary</h2>
+      <p>{site.summary}</p>
+    </section>
+  )}
+  <Experience positions={site.positions} />
+  {projects.length > 0 && (
+    <section>
+      <h2>Selected projects</h2>
+      {projects.map((p) => (
+        <div class="role">
+          <h3>{p.title}{p.live && <span class="muted"> · {p.live}</span>}</h3>
+          <p>{p.tagline}</p>
+          <p class="meta">{[p.language, ...p.tags].filter(Boolean).join(' · ')}</p>
+        </div>
+      ))}
+    </section>
+  )}
+  {site.education.length > 0 && (
+    <section>
+      <h2>Education</h2>
+      {site.education.map((e) => (
+        <div class="role">
+          <h3>{e['School Name']}</h3>
+          <p class="meta">{[e['Degree Name'], span(e['Start Date'], e['End Date'])].filter(Boolean).join(' · ')}</p>
+        </div>
+      ))}
+    </section>
+  )}
+  {site.skills.length > 0 && (
+    <section>
+      <h2>Skills</h2>
+      <p>{site.skills.map((s) => s['Name']).join(' · ')}</p>
+    </section>
+  )}
+</Base>

@@ -3,10 +3,14 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "node build.mjs",
+    "data": "node build.mjs",
+    "dev": "npm run data && astro dev",
+    "build": "npm run data && astro build",
+    "preview": "astro preview",
     "pdf": "node pdf.mjs"
   },
   "dependencies": {
+    "astro": "^7.4.14",
     "marked": "^15.0.0",
     "playwright": "^1.49.0"
   }

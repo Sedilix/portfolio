@@ -1,0 +1,26 @@
+---
+import Base from '../../layouts/Base.astro';
+import ProjectMeta from '../../components/ProjectMeta.astro';
+import site from '../../data/site.json';
+import { base } from '../../lib.js';
+
+// Only repos with a portfolio.md get their own page.
+export function getStaticPaths() {
+  return site.projects.filter((p) => p.bodyHtml).map((p) => ({ params: { slug: p.slug }, props: { project: p } }));
+}
+
+const { project: p } = Astro.props;
+---
+<Base title={`${p.title} · ${site.name}`}>
+  <p><a href={base}>← {site.name}</a></p>
+  <header>
+    <h1>{p.title}</h1>
+    <p class="lead">{p.tagline}</p>
+    <ProjectMeta project={p} />
+    <nav>
+      {p.live && <a href={p.live}>Live</a>}
+      {p.repo && <a href={p.repo}>Source</a>}
+    </nav>
+  </header>
+  <article class="prose" set:html={p.bodyHtml} />
+</Base>

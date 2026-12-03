@@ -23,6 +23,7 @@ nav { display: flex; flex-wrap: wrap; gap: 1rem; margin-top: 1rem; }
 .tags { display: flex; flex-wrap: wrap; gap: .4rem; }
 .tags span { font-size: .75rem; border: 1px solid var(--line); border-radius: 999px; padding: .05rem .55rem; color: var(--muted); }
 .role { margin-bottom: 1.25rem; }
+.description { white-space: pre-line; } /* keeps LinkedIn line breaks */
 .prose h2 { font-size: 1.15rem; text-transform: none; letter-spacing: 0; color: var(--fg); margin-top: 2.25rem; }
 .prose li { margin: .3rem 0; }
 footer { max-width: 860px; margin: 0 auto; padding: 2rem 1.5rem 3rem; font-size: .8rem; color: var(--muted); border-top: 1px solid var(--line); }

@@ -1,5 +1,8 @@
 node_modules/
 dist/
+.astro/
+src/data/
+.claude/
 .env
 # Local-only working notes: the site build doesn't need them
 CLAUDE.md

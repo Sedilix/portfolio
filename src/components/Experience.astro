@@ -1,0 +1,17 @@
+---
+import { span } from '../lib.js';
+
+const { positions } = Astro.props;
+---
+{positions.length > 0 && (
+  <section>
+    <h2>Experience</h2>
+    {positions.map((x) => (
+      <div class="role">
+        <h3>{x['Title']} <span class="muted">· {x['Company Name']}</span></h3>
+        <p class="meta">{[span(x['Started On'], x['Finished On']), x['Location']].filter(Boolean).join(' · ')}</p>
+        {x['Description'] && <p class="description">{x['Description']}</p>}
+      </div>
+    ))}
+  </section>
+)}

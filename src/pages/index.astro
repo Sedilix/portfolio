@@ -1,0 +1,25 @@
+---
+import Base from '../layouts/Base.astro';
+import ProjectGrid from '../components/ProjectGrid.astro';
+import Experience from '../components/Experience.astro';
+import site from '../data/site.json';
+import { base } from '../lib.js';
+
+const current = site.projects.filter((p) => !p.archived);
+const past = site.projects.filter((p) => p.archived);
+---
+<Base title={site.name}>
+  <header>
+    <h1>{site.name}</h1>
+    <p class="lead">{site.headline}</p>
+    {site.summary && <p>{site.summary}</p>}
+    <nav>
+      {Object.entries(site.links ?? {}).map(([label, url]) => <a href={url}>{label}</a>)}
+      {site.email && <a href={`mailto:${site.email}`}>Email</a>}
+      <a href={`${base}cv.pdf`}>CV (PDF)</a>
+    </nav>
+  </header>
+  <ProjectGrid title="Builds" projects={current} />
+  {past.length > 0 && <ProjectGrid title="Past builds" projects={past} />}
+  <Experience positions={site.positions} />
+</Base>
