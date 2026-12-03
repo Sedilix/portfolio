@@ -1,0 +1,41 @@
+:root {
+  --bg: #0d0f12; --fg: #e8eaed; --muted: #9aa0a6; --line: #24282e; --card: rgba(255,255,255,.03); --accent: #7aa2ff;
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; line-height: 1.6;
+}
+@media (prefers-color-scheme: light) {
+  :root { --bg: #fafafa; --fg: #16181c; --muted: #5f6368; --line: #e3e5e8; --card: #fff; --accent: #2f5bd8; }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--fg); }
+main { max-width: 860px; margin: 0 auto; padding: 4rem 1.5rem 2rem; }
+a { color: var(--accent); text-decoration: none; }
+a:hover { text-decoration: underline; }
+h1 { font-size: 2.2rem; margin: 0 0 .25rem; letter-spacing: -.02em; }
+h2 { font-size: .8rem; text-transform: uppercase; letter-spacing: .12em; color: var(--muted); margin: 3rem 0 1rem; }
+h3 { font-size: 1.05rem; margin: 0 0 .25rem; }
+p { margin: .25rem 0 .5rem; }
+.lead { font-size: 1.15rem; color: var(--muted); }
+.muted, .meta { color: var(--muted); }
+.meta { font-size: .85rem; }
+nav { display: flex; flex-wrap: wrap; gap: 1rem; margin-top: 1rem; }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 1rem; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 1.1rem 1.2rem; backdrop-filter: blur(8px); }
+.tags { display: flex; flex-wrap: wrap; gap: .4rem; }
+.tags span { font-size: .75rem; border: 1px solid var(--line); border-radius: 999px; padding: .05rem .55rem; color: var(--muted); }
+.role { margin-bottom: 1.25rem; }
+.prose h2 { font-size: 1.15rem; text-transform: none; letter-spacing: 0; color: var(--fg); margin-top: 2.25rem; }
+.prose li { margin: .3rem 0; }
+footer { max-width: 860px; margin: 0 auto; padding: 2rem 1.5rem 3rem; font-size: .8rem; color: var(--muted); border-top: 1px solid var(--line); }
+
+/* CV: plain, single column, ATS-friendly; also what the PDF renders */
+body.cv main { max-width: 760px; }
+body.cv footer { display: none; }
+@media print {
+  :root { --bg: #fff; --fg: #111; --muted: #555; --line: #ddd; --accent: #111; }
+  body { font-size: 10.5pt; }
+  main { padding: 0; max-width: none; }
+  h1 { font-size: 20pt; }
+  h2 { margin: 1.1rem 0 .4rem; border-bottom: 1px solid var(--line); padding-bottom: .15rem; color: var(--fg); }
+  .role { margin-bottom: .6rem; break-inside: avoid; }
+  footer, nav { display: none; }
+}

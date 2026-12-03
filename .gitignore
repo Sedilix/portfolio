@@ -1,0 +1,12 @@
+node_modules/
+dist/
+.env
+# Local-only working notes: the site build doesn't need them
+CLAUDE.md
+design/drafts/
+# Never commit the full LinkedIn export: Profile.csv etc. hold your address, birth date, messages
+linkedin/*
+!linkedin/README.md
+!linkedin/Positions.csv
+!linkedin/Education.csv
+!linkedin/Skills.csv

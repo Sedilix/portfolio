@@ -1,0 +1,13 @@
+{
+  "name": "portfolio",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "pdf": "node pdf.mjs"
+  },
+  "dependencies": {
+    "marked": "^15.0.0",
+    "playwright": "^1.49.0"
+  }
+}

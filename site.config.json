@@ -1,0 +1,14 @@
+{
+  "github": "Sedilix",
+  "name": "Ben Li",
+  "headline": "",
+  "summary": "",
+  "location": "Singapore",
+  "email": "",
+  "domain": "",
+  "links": {
+    "GitHub": "https://github.com/Sedilix"
+  },
+  "extraRepos": [],
+  "exclude": ["SafeSpot-SG"]
+}
