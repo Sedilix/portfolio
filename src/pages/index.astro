@@ -310,6 +310,20 @@ const favicon = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www
                   </h3>
                 </div>
                 {pos['Description'] && <p class="exp-desc">{pos['Description']}</p>}
+                {org?.cohorts?.length > 0 && (
+                  <div class="cohort-strip">
+                    <span class="cohort-label">COHORTS</span>
+                    <div class="cohort-list">
+                      {org.cohorts.map((c) => (
+                        <a href={c.url} target="_blank" rel="noopener noreferrer" class="cohort-chip">
+                          {c.logo && <img src={`${base}${c.logo}`} alt="" width="18" height="18" />}
+                          <span>{c.name}</span>
+                          {c.cohort && <em class="cohort-tag">{c.cohort}</em>}
+                        </a>
+                      ))}
+                    </div>
+                  </div>
+                )}
                 {pos['Title'].includes('Music Production') && site.music && (
                   <div class="music-links">
                     {site.music.spotify && (
@@ -769,6 +783,33 @@ const favicon = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www
       transition: border-color 0.2s, color 0.2s, background 0.2s;
     }
     .music-chip:hover { color: var(--gold); border-color: var(--gold-dim); background: rgba(214, 180, 121, 0.08); }
+    .cohort-strip { margin-top: 10px; display: flex; flex-direction: column; gap: 8px; }
+    .cohort-label {
+      font-family: var(--mono); font-size: 9.5px; letter-spacing: 0.14em;
+      color: var(--muted);
+    }
+    .cohort-list { display: flex; flex-wrap: wrap; gap: 8px; }
+    .cohort-chip {
+      display: inline-flex; align-items: center; gap: 8px;
+      padding: 6px 11px; border-radius: 999px; text-decoration: none;
+      font-family: var(--mono); font-size: 11.5px; font-weight: 500; color: #ece5d5;
+      background: rgba(255, 255, 255, 0.035); border: 1px solid var(--line);
+      transition: border-color 0.2s, color 0.2s, background 0.2s, transform 0.2s;
+    }
+    .cohort-chip:hover {
+      color: var(--gold); border-color: var(--gold-dim);
+      background: rgba(214, 180, 121, 0.08); transform: translateY(-1px);
+    }
+    .cohort-chip img {
+      width: 18px; height: 18px; object-fit: contain; flex: none;
+      border-radius: 4px;
+    }
+    .cohort-tag {
+      font-style: normal; font-size: 9.5px; letter-spacing: 0.06em;
+      padding: 1px 6px; border-radius: 999px;
+      color: var(--gold); background: rgba(214, 180, 121, 0.12);
+      border: 1px solid rgba(214, 180, 121, 0.25);
+    }
 
     .section { padding: 92px 0 0; }
     .sec-head {
