@@ -1,48 +1,24 @@
 """
 Headless Blender 5.3 asset generator for Benjamin Lim's portfolio:
-  1. public/models/branch.glb — Sculpted organic 3D bougainvillea branch with subdivided curved
-     5-petal crimson blossoms, buds, and gold stamens (PBR materials, ready for Three.js).
-  2. public/art/clasp.png — Cycles OptiX raytraced machined brushed-brass swivel carabiner clasp
-     with transparent background (converted to WebP by sharp).
+  - public/models/branch.glb — Fine-art gnarled 3D bougainvillea branch with slender
+    calligraphic twigs and lush clusters of small ruffled crimson-ruby 3D florets.
 """
 import bpy
 import bmesh
 import math
 import os
-from mathutils import Vector, Euler, Matrix
+import sys
+from mathutils import Vector
 
 OUT_GLB = r"d:\Builds\Portfolio\public\models\branch.glb"
-OUT_CLASP = r"C:\Users\benli\.gemini\antigravity\brain\ce4020f4-fab4-4c98-bafb-1a31ca2a4e05\scratch\clasp_cycles.png"
-OUT_BRANCH_PREVIEW = r"C:\Users\benli\.gemini\antigravity\brain\ce4020f4-fab4-4c98-bafb-1a31ca2a4e05\scratch\branch_cycles.png"
-
 os.makedirs(os.path.dirname(OUT_GLB), exist_ok=True)
-os.makedirs(os.path.dirname(OUT_CLASP), exist_ok=True)
 
 
 def clear_scene():
     bpy.ops.wm.read_factory_settings(use_empty=True)
 
 
-def setup_cycles_optix(scene, samples=64, res_x=512, res_y=640):
-    scene.render.engine = 'CYCLES'
-    prefs = bpy.context.preferences.addons['cycles'].preferences
-    prefs.compute_device_type = 'OPTIX'
-    prefs.get_devices()
-    for d in prefs.devices:
-        d.use = (d.type == 'OPTIX')
-    scene.cycles.device = 'GPU'
-    scene.cycles.samples = samples
-    scene.cycles.use_denoising = True
-    scene.render.resolution_x = res_x
-    scene.render.resolution_y = res_y
-    scene.render.film_transparent = True
-    scene.render.image_settings.file_format = 'PNG'
-    scene.render.image_settings.color_mode = 'RGBA'
-    scene.view_settings.view_transform = 'AgX'
-    scene.view_settings.look = 'AgX - Punchy'
-
-
-def make_pbr_mat(name, base_color, roughness=0.5, metallic=0.0, coat=0.0, emission=None, emission_strength=0.0):
+def make_pbr_mat(name, base_color, roughness=0.55, metallic=0.0, coat=0.0, emission=None, emission_strength=0.0):
     mat = bpy.data.materials.new(name)
     mat.use_nodes = True
     bsdf = mat.node_tree.nodes.get("Principled BSDF")
@@ -57,17 +33,12 @@ def make_pbr_mat(name, base_color, roughness=0.5, metallic=0.0, coat=0.0, emissi
     return mat
 
 
-def bezier_pt(p0, p1, p2, p3, t):
-    u = 1.0 - t
-    return (u**3) * p0 + 3 * (u**2) * t * p1 + 3 * u * (t**2) * p2 + (t**3) * p3
-
-
-def create_branch_curve(name, pts, radii, mat, resolution=16):
+def create_gnarled_twig(name, pts, radii, mat, resolution=14):
     curve_data = bpy.data.curves.new(name=name, type='CURVE')
     curve_data.dimensions = '3D'
     curve_data.resolution_u = resolution
     curve_data.bevel_depth = 1.0
-    curve_data.bevel_resolution = 5
+    curve_data.bevel_resolution = 4
     curve_data.use_fill_caps = True
 
     spline = curve_data.splines.new('NURBS')
@@ -83,28 +54,28 @@ def create_branch_curve(name, pts, radii, mat, resolution=16):
     return obj
 
 
-def create_sculpted_blossom(name, location, normal_dir, scale_val, rot_z, mat_petal, mat_stamen):
-    """Creates a lush sculpted 3D 5-petal cupped bougainvillea/plum blossom with subdivision."""
+def create_ruffled_floret(name, location, normal_dir, scale_val, rot_z, mat_petal, mat_stamen):
+    """Creates a delicate, ruffled 3D bougainvillea/plum floret (compact, organic, fine-art scale)."""
     bm = bmesh.new()
 
-    # Build 5 organic cupped petals
     for k in range(5):
-        ang = rot_z + (k / 5.0) * math.tau
+        ang = rot_z + (k / 5.0) * math.tau + math.sin(k * 3.7) * 0.12
         ca, sa = math.cos(ang), math.sin(ang)
-        # Cupped rounded petal grid (3 rings x 5 angular segments)
         p_verts = []
+        # Compact overlapping ruffled petals
         for r_i, (r_dist, width, z_cup) in enumerate([
-            (0.08, 0.14, 0.02),
-            (0.45, 0.42, 0.18),
-            (0.84, 0.40, 0.24),
-            (1.06, 0.18, 0.16),
+            (0.06, 0.16, 0.02),
+            (0.38, 0.44, 0.20),
+            (0.76, 0.46, 0.28),
+            (0.98, 0.22, 0.18),
         ]):
             row = []
-            for s_i, s_frac in enumerate([-1.0, -0.5, 0.0, 0.5, 1.0]):
+            for s_i, s_frac in enumerate([-1.0, -0.45, 0.0, 0.45, 1.0]):
                 lx = r_dist
                 ly = s_frac * width
-                # Subtle organic curl along edges
-                lz = z_cup - (s_frac * s_frac) * 0.07 + math.sin(k * 2.1 + r_i) * 0.02
+                # Delicate ruffle wave along petal margin
+                ruffle = math.sin(s_frac * 3.2 + k * 1.9 + r_i * 1.1) * 0.06 * (r_i / 3.0)
+                lz = z_cup - (s_frac * s_frac) * 0.08 + ruffle
                 wx = lx * ca - ly * sa
                 wy = lx * sa + ly * ca
                 row.append(bm.verts.new((wx, wy, lz)))
@@ -127,22 +98,23 @@ def create_sculpted_blossom(name, location, normal_dir, scale_val, rot_z, mat_pe
     bpy.context.collection.objects.link(obj)
     obj.data.materials.append(mat_petal)
 
-    # Smooth subdivision + subtle thickness
     sub = obj.modifiers.new("Subsurf", 'SUBSURF')
     sub.levels = 1
-    sub.render_levels = 2
+    sub.render_levels = 1
     sol = obj.modifiers.new("Solidify", 'SOLIDIFY')
-    sol.thickness = 0.025
+    sol.thickness = 0.028
 
-    # Align flower Z axis along normal_dir
     rot_quat = Vector((0, 0, 1)).rotation_difference(normal_dir.normalized())
     obj.rotation_mode = 'QUATERNION'
     obj.rotation_quaternion = rot_quat
     obj.location = location
     obj.scale = (scale_val, scale_val, scale_val)
 
-    # Golden stamen cluster at center
-    bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=2, radius=0.18 * scale_val, location=location + normal_dir.normalized() * (0.08 * scale_val))
+    bpy.ops.mesh.primitive_ico_sphere_add(
+        subdivisions=1,
+        radius=0.14 * scale_val,
+        location=location + normal_dir.normalized() * (0.09 * scale_val),
+    )
     stamen = bpy.context.active_object
     stamen.name = name + "_Stamen"
     stamen.data.materials.append(mat_stamen)
@@ -150,87 +122,116 @@ def create_sculpted_blossom(name, location, normal_dir, scale_val, rot_z, mat_pe
         p.use_smooth = True
     for p in stamen.data.polygons:
         p.use_smooth = True
-    return [obj, stamen]
 
 
-def build_and_export_branch():
+def add_blossom_cluster(prefix, center, base_dir, cluster_scale, seed, mats_petal, mat_stamen):
+    """Builds a natural tight cluster of 3-4 varied ruffled florets + buds (like real bougainvillea)."""
+    offsets = [
+        (Vector((0.0, 0.0, 0.0)), Vector((0.0, 0.0, 1.0)), 1.0),
+        (Vector((-0.075, 0.055, 0.025)), Vector((-0.35, 0.25, 0.9)), 0.78),
+        (Vector((0.068, -0.052, 0.02)), Vector((0.32, -0.22, 0.9)), 0.72),
+        (Vector((-0.02, -0.075, -0.015)), Vector((-0.1, -0.4, 0.9)), 0.58),
+    ]
+    for j, (off, d_off, mult) in enumerate(offsets):
+        loc = center + off * (cluster_scale / 0.085)
+        nrm = (base_dir + d_off * 0.45).normalized()
+        mat = mats_petal[(seed + j) % len(mats_petal)]
+        create_ruffled_floret(
+            f"{prefix}_{j}",
+            loc,
+            nrm,
+            cluster_scale * mult,
+            seed * 1.3 + j * 1.7,
+            mat,
+            mat_stamen,
+        )
+
+
+def build_fine_art_branch():
     clear_scene()
 
-    mat_bark = make_pbr_mat("Bark_BronzeInk", (0.11, 0.085, 0.07), roughness=0.72, metallic=0.12)
-    mat_petal = make_pbr_mat("Blossom_Crimson", (0.68, 0.11, 0.14), roughness=0.38, metallic=0.04, coat=0.25)
-    mat_petal_hi = make_pbr_mat("Blossom_Vermilion", (0.82, 0.19, 0.18), roughness=0.34, metallic=0.05, coat=0.3)
-    mat_stamen = make_pbr_mat("Stamen_Gold", (0.92, 0.74, 0.36), roughness=0.28, metallic=0.75, emission=(0.95, 0.72, 0.30), emission_strength=0.45)
+    # Fine-art gongbi palette: deep charcoal-ink bark + rich deep ruby/crimson velvet petals
+    mat_bark = make_pbr_mat("Bark_InkCharcoal", (0.075, 0.062, 0.055), roughness=0.82, metallic=0.08)
+    mat_ruby = make_pbr_mat("Petal_DeepRuby", (0.42, 0.055, 0.085), roughness=0.58, metallic=0.02, coat=0.12)
+    mat_crimson = make_pbr_mat("Petal_Crimson", (0.62, 0.10, 0.13), roughness=0.52, metallic=0.02, coat=0.15)
+    mat_vermilion = make_pbr_mat("Petal_SoftRose", (0.76, 0.18, 0.19), roughness=0.48, metallic=0.02, coat=0.18)
+    mat_stamen = make_pbr_mat("Stamen_AntiqueGold", (0.88, 0.70, 0.34), roughness=0.35, metallic=0.55, emission=(0.92, 0.72, 0.32), emission_strength=0.35)
+    petal_mats = [mat_ruby, mat_crimson, mat_vermilion]
 
-    # Organic knotted main bough extending from right (x=+1.8) across to left (x=-1.4)
+    # Coordinate convention: root is at (0, 0, 0) on the right obsidian edge;
+    # branch grows toward -X (left into the Supertree & sky), -Y (downward), +Z (slightly toward camera).
+    # Note: glTF exports Blender (X, Y, Z) -> Three.js (X, Z, -Y), so we build directly in Y-up friendly space
+    # by laying the branch in Blender's (X, Z) plane with depth along -Y!
+    # Wait: even simpler — build in standard (X=horizontal, Y=vertical, Z=toward camera) and rotate -90 deg X on export,
+    # OR build natively in glTF Y-up: X = right(+), Z = up(+), Y = into screen(-) -> glTF (X, Y=up, Z=toward camera)!
+    # Let's build natively in Blender Z-up where:
+    #   X = horizontal (-left, +right), root at X = 0
+    #   Z = vertical (+up, -down), root at Z = 0
+    #   Y = depth (-toward camera, +into background)
+    # In glTF export, Blender (X, Y, Z) maps directly to Three.js (X, Z, -Y), meaning:
+    #   Three.js X = Blender X (horizontal)
+    #   Three.js Y = Blender Z (vertical!)
+    #   Three.js Z = -Blender Y (toward camera!)
+    # Zero rotation hacks needed in Three.js!!
+
+    def P(x, y_up, z_cam):
+        # Convert intuitive (x_right, y_up, z_toward_cam) -> Blender (X, -Z_cam, Y_up)
+        return Vector((x, -z_cam, y_up))
+
+    # Slender, gnarled calligraphic main bough sweeping diagonally down-left across the torn seam
     main_pts = [
-        Vector((1.85, 0.45, -0.35)),
-        Vector((1.15, 0.38, -0.10)),
-        Vector((0.45, 0.12, 0.12)),
-        Vector((-0.25, -0.14, 0.24)),
-        Vector((-0.95, -0.34, 0.16)),
-        Vector((-1.50, -0.46, 0.04)),
+        P(0.10,  0.14, -0.05),
+        P(-0.22, 0.04,  0.04),
+        P(-0.56, -0.14, 0.10),
+        P(-0.92, -0.26, 0.15),
+        P(-1.26, -0.34, 0.12),
+        P(-1.58, -0.44, 0.08),
     ]
-    main_r = [0.095, 0.075, 0.058, 0.042, 0.026, 0.012]
-    objs = [create_branch_curve("Branch_Main", main_pts, main_r, mat_bark)]
+    main_r = [0.028, 0.022, 0.017, 0.013, 0.009, 0.0045]
+    curves = [create_gnarled_twig("Bough_Main", main_pts, main_r, mat_bark)]
 
-    # Secondary gnarled twigs branching in full 3D depth
+    # Delicate gnarled sub-twigs matching the exact gongbi silhouette
     twigs = [
-        (
-            [Vector((0.68, 0.22, 0.04)), Vector((0.35, 0.52, 0.28)), Vector((-0.05, 0.72, 0.42)), Vector((-0.48, 0.68, 0.35))],
-            [0.044, 0.032, 0.021, 0.009],
-        ),
-        (
-            [Vector((0.92, 0.30, -0.04)), Vector((0.78, -0.15, 0.26)), Vector((0.52, -0.62, 0.38)), Vector((0.18, -0.96, 0.28))],
-            [0.046, 0.034, 0.022, 0.010],
-        ),
-        (
-            [Vector((-0.18, -0.12, 0.22)), Vector((-0.55, 0.08, 0.44)), Vector((-0.96, 0.16, 0.48)), Vector((-1.32, 0.08, 0.38))],
-            [0.034, 0.024, 0.016, 0.008],
-        ),
-        (
-            [Vector((1.22, 0.40, -0.12)), Vector((1.04, 0.78, 0.08)), Vector((0.76, 1.04, 0.22)), Vector((0.44, 1.08, 0.18))],
-            [0.038, 0.026, 0.016, 0.008],
-        ),
-        (
-            [Vector((-0.68, -0.26, 0.20)), Vector((-0.88, -0.58, 0.36)), Vector((-1.15, -0.82, 0.32))],
-            [0.025, 0.016, 0.008],
-        ),
+        # Upper-left shoot reaching delicately into the cream sky beside the Supertree
+        ([P(-0.62, -0.16, 0.11), P(-0.88, -0.04, 0.16), P(-1.16, 0.04, 0.19), P(-1.42, 0.02, 0.15)], [0.012, 0.009, 0.006, 0.0035]),
+        # Fine upward fork off upper-left shoot
+        ([P(-1.02, 0.00, 0.18), P(-1.14, 0.12, 0.20), P(-1.26, 0.18, 0.18)], [0.006, 0.004, 0.0025]),
+        # Lower-left hanging shoot curving down toward the skyscrapers
+        ([P(-0.88, -0.25, 0.15), P(-1.08, -0.42, 0.18), P(-1.28, -0.58, 0.16), P(-1.44, -0.68, 0.12)], [0.010, 0.0075, 0.005, 0.003]),
+        # Lower-right delicate trailing shoot over the dark obsidian void
+        ([P(-0.28, 0.01, 0.06), P(-0.38, -0.22, 0.11), P(-0.50, -0.46, 0.14), P(-0.64, -0.68, 0.11)], [0.011, 0.008, 0.0055, 0.003]),
+        # Short upper-right gnarl near the torn edge
+        ([P(-0.18, 0.05, 0.03), P(-0.30, 0.22, 0.08), P(-0.46, 0.34, 0.10)], [0.010, 0.007, 0.0035]),
     ]
-    for idx, (pts, rads) in enumerate(twigs):
-        objs.append(create_branch_curve(f"Branch_Twig_{idx}", pts, rads, mat_bark))
+    for i, (pts, rads) in enumerate(twigs):
+        curves.append(create_gnarled_twig(f"Twig_{i}", pts, rads, mat_bark))
 
-    # Convert curves to smooth meshes for clean GLB export
     bpy.ops.object.select_all(action='DESELECT')
-    for o in objs:
-        o.select_set(True)
-    bpy.context.view_layer.objects.active = objs[0]
+    for c in curves:
+        c.select_set(True)
+    bpy.context.view_layer.objects.active = curves[0]
     bpy.ops.object.convert(target='MESH')
 
-    # Add sculpted 3D crimson blossom clusters along the bough & twig tips
-    blossom_nodes = [
-        (Vector((-1.46, -0.45, 0.08)), Vector((-0.2, 0.1, 0.95)), 0.17, 0.2),
-        (Vector((-1.28, -0.36, 0.18)), Vector((0.25, -0.15, 0.92)), 0.14, 1.4),
-        (Vector((-1.30, 0.09, 0.42)), Vector((-0.15, 0.2, 0.95)), 0.17, 0.7),
-        (Vector((-1.02, 0.18, 0.50)), Vector((0.2, 0.1, 0.95)), 0.14, 2.1),
-        (Vector((-0.46, 0.69, 0.38)), Vector((-0.1, 0.25, 0.94)), 0.18, 0.4),
-        (Vector((-0.18, 0.74, 0.46)), Vector((0.25, 0.15, 0.92)), 0.15, 1.8),
-        (Vector((0.12, 0.58, 0.34)), Vector((-0.2, -0.1, 0.95)), 0.13, 2.7),
-        (Vector((0.46, 1.08, 0.22)), Vector((0.1, 0.2, 0.95)), 0.16, 1.1),
-        (Vector((0.76, 1.00, 0.26)), Vector((-0.2, 0.15, 0.94)), 0.13, 2.4),
-        (Vector((0.20, -0.94, 0.32)), Vector((0.1, -0.2, 0.95)), 0.17, 0.5),
-        (Vector((0.48, -0.64, 0.42)), Vector((-0.22, -0.12, 0.93)), 0.15, 1.9),
-        (Vector((0.72, -0.22, 0.30)), Vector((0.25, -0.1, 0.92)), 0.13, 2.9),
-        (Vector((-1.14, -0.80, 0.35)), Vector((-0.18, -0.2, 0.93)), 0.15, 1.2),
-        (Vector((-0.88, -0.58, 0.40)), Vector((0.15, -0.15, 0.95)), 0.12, 2.3),
-        (Vector((0.36, 0.14, 0.20)), Vector((0.12, 0.18, 0.95)), 0.16, 0.9),
-        (Vector((-0.34, -0.16, 0.30)), Vector((-0.15, 0.12, 0.96)), 0.15, 2.0),
+    # Add tight, lush clusters of small ruffled 3D crimson florets along the twigs
+    # Facing direction toward camera = P(0, 0, 1) -> Blender (0, -1, 0)
+    clusters = [
+        (P(-1.38,  0.02, 0.17), P(-0.15,  0.10, 1.0), 0.078, 1),
+        (P(-1.22,  0.16, 0.20), P(-0.10,  0.22, 1.0), 0.064, 2),
+        (P(-1.06, -0.02, 0.18), P( 0.12,  0.15, 1.0), 0.072, 3),
+        (P(-1.54, -0.43, 0.10), P(-0.20, -0.10, 1.0), 0.076, 4),
+        (P(-1.28, -0.34, 0.14), P( 0.10, -0.15, 1.0), 0.068, 5),
+        (P(-1.42, -0.66, 0.14), P(-0.15, -0.22, 1.0), 0.072, 6),
+        (P(-1.12, -0.46, 0.19), P( 0.18, -0.12, 1.0), 0.066, 7),
+        (P(-0.74, -0.20, 0.14), P(-0.08,  0.12, 1.0), 0.074, 8),
+        (P(-0.46, -0.10, 0.12), P( 0.15,  0.08, 1.0), 0.070, 9),
+        (P(-0.46,  0.33, 0.12), P(-0.10,  0.25, 1.0), 0.068, 10),
+        (P(-0.28,  0.20, 0.10), P( 0.15,  0.18, 1.0), 0.060, 11),
+        (P(-0.48, -0.44, 0.16), P( 0.12, -0.18, 1.0), 0.068, 12),
+        (P(-0.63, -0.66, 0.13), P(-0.12, -0.20, 1.0), 0.062, 13),
     ]
+    for idx, (loc, nrm, sc, seed) in enumerate(clusters):
+        add_blossom_cluster(f"Cluster_{idx}", loc, nrm, sc, seed, petal_mats, mat_stamen)
 
-    for i, (loc, nrm, sc, rz) in enumerate(blossom_nodes):
-        mat = mat_petal if i % 2 == 0 else mat_petal_hi
-        create_sculpted_blossom(f"Blossom_{i}", loc, nrm, sc, rz, mat, mat_stamen)
-
-    # Export clean GLB with modifiers applied
     bpy.ops.export_scene.gltf(
         filepath=OUT_GLB,
         export_format='GLB',
@@ -238,111 +239,8 @@ def build_and_export_branch():
         export_materials='EXPORT',
         export_normals=True,
     )
-    print(f"Exported 3D branch GLB -> {OUT_GLB}")
-
-
-def render_brass_clasp():
-    """Models & Cycles-OptiX raytraces a photorealistic machined brushed-brass swivel carabiner clasp."""
-    clear_scene()
-    scene = bpy.context.scene
-    setup_cycles_optix(scene, samples=72, res_x=420, res_y=540)
-
-    # Brushed antique-brass PBR material with anisotropic micro-grain
-    mat_brass = bpy.data.materials.new("Machined_Brass")
-    mat_brass.use_nodes = True
-    nt = mat_brass.node_tree
-    bsdf = nt.nodes.get("Principled BSDF")
-    bsdf.inputs["Base Color"].default_value = (0.78, 0.61, 0.34, 1.0)
-    bsdf.inputs["Metallic"].default_value = 0.96
-    bsdf.inputs["Roughness"].default_value = 0.24
-    if "Anisotropic" in bsdf.inputs:
-        bsdf.inputs["Anisotropic"].default_value = 0.65
-
-    mat_dark_brass = make_pbr_mat("Dark_Gunmetal_Brass", (0.16, 0.13, 0.10), roughness=0.32, metallic=0.92)
-
-    # 1. Top rounded D-ring bail (receives lanyard cord)
-    bpy.ops.mesh.primitive_torus_add(
-        major_radius=0.38, minor_radius=0.075,
-        major_segments=48, minor_segments=20,
-        location=(0, 0, 0.85), rotation=(math.radians(90), 0, 0)
-    )
-    bail = bpy.context.active_object
-    bail.scale = (1.15, 1.0, 0.72)
-    bail.data.materials.append(mat_brass)
-    bpy.ops.object.shade_smooth()
-
-    # 2. Machined swivel collar barrel
-    bpy.ops.mesh.primitive_cylinder_add(vertices=48, radius=0.22, depth=0.36, location=(0, 0, 0.42))
-    collar = bpy.context.active_object
-    bev = collar.modifiers.new("Bevel", 'BEVEL')
-    bev.width = 0.03
-    bev.segments = 4
-    collar.data.materials.append(mat_dark_brass)
-    bpy.ops.object.shade_smooth()
-
-    # 3. Tapered machined clasp tongue body
-    bpy.ops.mesh.primitive_cube_add(size=1.0, location=(0, 0, -0.35))
-    body = bpy.context.active_object
-    body.scale = (0.52, 0.18, 1.25)
-    bpy.ops.object.transform_apply(scale=True)
-    # Taper bottom slightly in edit mode
-    bm = bmesh.new()
-    bm.from_mesh(body.data)
-    for v in bm.verts:
-        if v.co.z < 0:
-            v.co.x *= 0.82
-    bm.to_mesh(body.data)
-    bm.free()
-    bev2 = body.modifiers.new("Bevel", 'BEVEL')
-    bev2.width = 0.045
-    bev2.segments = 5
-    body.data.materials.append(mat_brass)
-    bpy.ops.object.shade_smooth()
-
-    # 4. Recessed steel rivet pin in clasp face
-    bpy.ops.mesh.primitive_cylinder_add(vertices=32, radius=0.09, depth=0.22, location=(0, 0, -0.02), rotation=(math.radians(90), 0, 0))
-    rivet = bpy.context.active_object
-    bev3 = rivet.modifiers.new("Bevel", 'BEVEL')
-    bev3.width = 0.015
-    bev3.segments = 3
-    rivet.data.materials.append(mat_dark_brass)
-    bpy.ops.object.shade_smooth()
-
-    # Studio softbox lighting for luxury metallic highlights
-    world = bpy.data.worlds.new("Studio")
-    scene.world = world
-    world.use_nodes = True
-    world.node_tree.nodes["Background"].inputs[0].default_value = (0.04, 0.045, 0.06, 1.0)
-    world.node_tree.nodes["Background"].inputs[1].default_value = 0.35
-
-    def add_area_light(name, loc, rot, energy, size, color=(1.0, 0.96, 0.88)):
-        ld = bpy.data.lights.new(name, 'AREA')
-        ld.energy = energy
-        ld.size = size
-        ld.color = color
-        lo = bpy.data.objects.new(name, ld)
-        bpy.context.collection.objects.link(lo)
-        lo.location = loc
-        lo.rotation_euler = tuple(math.radians(a) for a in rot)
-
-    add_area_light("Key_Softbox", (-2.6, -2.8, 2.2), (62, 0, -40), 160, 2.2, (1.0, 0.94, 0.82))
-    add_area_light("Rim_Right", (2.8, -1.6, 1.4), (72, 0, 58), 110, 1.6, (0.88, 0.92, 1.0))
-    add_area_light("Bottom_Fill", (0.0, -2.5, -2.2), (125, 0, 0), 35, 2.4, (0.95, 0.82, 0.6))
-
-    # Front orthographic/telephoto camera
-    cam_data = bpy.data.cameras.new("Cam")
-    cam_data.lens = 85
-    cam = bpy.data.objects.new("Cam", cam_data)
-    bpy.context.collection.objects.link(cam)
-    cam.location = (0, -4.6, 0.14)
-    cam.rotation_euler = (math.radians(90), 0, 0)
-    scene.camera = cam
-
-    scene.render.filepath = OUT_CLASP
-    bpy.ops.render.render(write_still=True)
-    print(f"Rendered Cycles brass clasp -> {OUT_CLASP}")
+    print(f"Exported fine-art 3D branch GLB -> {OUT_GLB}")
 
 
 if __name__ == "__main__":
-    build_and_export_branch()
-    render_brass_clasp()
+    build_fine_art_branch()

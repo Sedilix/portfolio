@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 
 const hero = document.querySelector('.hero');
+const artEl = hero?.querySelector('.poster-art');
 const canvas = hero?.querySelector('canvas.branch-3d');
 const modelUrl = canvas?.dataset.model;
 
@@ -17,29 +18,29 @@ if (hero && canvas && modelUrl) {
     powerPreference: 'high-performance',
   });
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.25;
+  renderer.toneMappingExposure = 0.92;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
 
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(34, 1, 0.1, 20);
   camera.position.set(0, 0, 5.2);
 
-  // Studio + Supertree golden rim lighting matching the fine-art poster
-  scene.add(new THREE.HemisphereLight(0xf6e6c8, 0x101522, 0.95));
+  // Fine-art gongbi lighting: warm Supertree golden key from upper-left, deep obsidian shadow fill
+  scene.add(new THREE.HemisphereLight(0xf0dfc0, 0x090d16, 0.58));
 
-  const keyLight = new THREE.DirectionalLight(0xffdfb0, 2.8);
-  keyLight.position.set(-3.2, 2.4, 3.8);
+  const keyLight = new THREE.DirectionalLight(0xffdca8, 1.75);
+  keyLight.position.set(-2.8, 2.2, 3.2);
   scene.add(keyLight);
 
-  const rimLight = new THREE.DirectionalLight(0xd6b479, 1.9);
-  rimLight.position.set(2.5, 1.8, -2.0);
+  const rimLight = new THREE.DirectionalLight(0xd6b479, 1.25);
+  rimLight.position.set(2.2, 1.6, -2.2);
   scene.add(rimLight);
 
-  const fillLight = new THREE.PointLight(0xff7b54, 1.4, 8);
-  fillLight.position.set(-1.4, -0.6, 2.2);
+  const fillLight = new THREE.PointLight(0xa8202c, 0.48, 7);
+  fillLight.position.set(-1.2, -0.4, 2.0);
   scene.add(fillLight);
 
-  // Pivot anchored at right edge so the entire physical 3D branch sways & bends naturally
+  // Pivot anchored at the exact Supertree / torn-edge UV coordinate on sg-poster.webp
   const pivot = new THREE.Group();
   scene.add(pivot);
 
@@ -48,18 +49,50 @@ if (hero && canvas && modelUrl) {
   let reduced = reducedMQ.matches;
   let inView = true, raf = 0;
   let targetPtrX = 0.5, targetPtrY = 0.5, ptrX = 0.5, ptrY = 0.5;
+  let anchorNormX = 0.92, anchorNormY = 0.36;
   const t0 = performance.now();
 
-  const positionBranch = () => {
-    const w = Math.max(1, hero.clientWidth);
-    const h = Math.max(1, hero.clientHeight);
-    const aspect = w / h;
-    const visH = 2 * Math.tan(THREE.MathUtils.degToRad(camera.fov * 0.5)) * camera.position.z;
-    const visW = visH * aspect;
+  const IMG_ASPECT = 3200 / 2389;
+  const ANCHOR_UV_X = 1.008; // seamless emergence from the right frame edge into the Supertree
+  const ANCHOR_UV_Y = 0.345; // original painted branch root height
+  const Z_PLANE = 0.25;
 
-    // Anchor cleanly at the right edge, framing the mid-right Supertree / obsidian border without blocking Marina Bay Sands
-    const scale = w < 640 ? 0.36 : Math.min(0.56, visH * 0.175);
-    pivot.position.set(visW * 0.5 + 0.06 * scale, visH * 0.04, 0.25);
+  const positionBranch = () => {
+    const heroRect = hero.getBoundingClientRect();
+    const w = Math.max(1, heroRect.width);
+    const h = Math.max(1, heroRect.height);
+
+    const artRect = artEl ? artEl.getBoundingClientRect() : heroRect;
+    const artOffX = artRect.left - heroRect.left;
+    const artOffY = artRect.top - heroRect.top;
+    const artW = Math.max(1, artRect.width);
+    const artH = Math.max(1, artRect.height);
+
+    // Match CSS `background-size: cover; background-position: right center;`
+    const boxAsp = artW / artH;
+    const drawW = boxAsp > IMG_ASPECT ? artW : artH * IMG_ASPECT;
+    const drawH = boxAsp > IMG_ASPECT ? artW / IMG_ASPECT : artH;
+    const offX = artW - drawW;
+    const offY = (artH - drawH) * 0.5;
+
+    const anchorPxX = artOffX + offX + ANCHOR_UV_X * drawW;
+    const anchorPxY = artOffY + offY + ANCHOR_UV_Y * drawH;
+
+    anchorNormX = anchorPxX / w;
+    anchorNormY = anchorPxY / h;
+
+    const ndcX = anchorNormX * 2 - 1;
+    const ndcY = 1 - anchorNormY * 2;
+
+    const dist = camera.position.z - Z_PLANE;
+    const visH = 2 * Math.tan(THREE.MathUtils.degToRad(camera.fov * 0.5)) * dist;
+    const visW = visH * (w / h);
+
+    // Scale so the 1.68-unit branch frames the Supertree trunk & torn seam cleanly without crossing Marina Bay Sands
+    const worldPerPx = visW / w;
+    const scale = (0.285 * drawW * worldPerPx) / 1.68;
+
+    pivot.position.set(ndcX * visW * 0.5, ndcY * visH * 0.5, Z_PLANE);
     pivot.scale.setScalar(scale);
   };
 
@@ -67,24 +100,25 @@ if (hero && canvas && modelUrl) {
     if (branchObj) {
       const m = reduced ? 0 : 1;
       const audio = reduced ? 0 : (window.__audioEnergy?.level || 0);
-      // Organic 3D wind sway + interactive 3D mouse rotation & brush bend
-      const windZ = Math.sin(elapsed * 1.15 * m) * 0.045 + Math.cos(elapsed * 0.7 * m) * 0.02;
-      const windY = Math.cos(elapsed * 0.9 * m) * 0.06;
-      const windX = Math.sin(elapsed * 0.8 * m) * 0.03;
+      // Gentle organic 3D wind sway + interactive 3D mouse rotation & brush bend
+      const windZ = Math.sin(elapsed * 1.15 * m) * 0.032 + Math.cos(elapsed * 0.68 * m) * 0.015;
+      const windY = Math.cos(elapsed * 0.85 * m) * 0.048;
+      const windX = Math.sin(elapsed * 0.75 * m) * 0.025;
 
-      const mouseYaw = (ptrX - 0.5) * 0.34 * m;
-      const mousePitch = (ptrY - 0.5) * 0.26 * m;
+      const mouseYaw = (ptrX - 0.5) * 0.28 * m;
+      const mousePitch = (ptrY - 0.5) * 0.22 * m;
 
-      // Extra spring bend when cursor approaches the right-side branch
-      const dx = ptrX - 0.86, dy = ptrY - 0.55;
-      const prox = Math.exp(-(dx * dx + dy * dy) * 14.0) * m;
+      // Subtle spring bend when cursor approaches the branch
+      const dx = ptrX - (anchorNormX - 0.14);
+      const dy = ptrY - (anchorNormY + 0.08);
+      const prox = Math.exp(-(dx * dx + dy * dy) * 16.0) * m;
 
       pivot.rotation.set(
-        windX + mousePitch * 0.7 + dy * prox * 0.35,
-        windY - mouseYaw + dx * prox * 0.28,
-        windZ - prox * 0.09 + audio * 0.055 * Math.sin(elapsed * 6.0)
+        windX + mousePitch * 0.65 + dy * prox * 0.30,
+        windY - mouseYaw + dx * prox * 0.24,
+        windZ - prox * 0.075 + audio * 0.045 * Math.sin(elapsed * 5.8)
       );
-      keyLight.intensity = 2.8 + audio * 1.1;
+      keyLight.intensity = 1.75 + audio * 0.75;
     }
     renderer.render(scene, camera);
   };
@@ -138,10 +172,7 @@ if (hero && canvas && modelUrl) {
   const loader = new GLTFLoader();
   loader.load(modelUrl, (gltf) => {
     branchObj = gltf.scene;
-    // Rotate from glTF Y-up back toward the camera so the sculpted 3D 5-petal blossoms face outward
-    branchObj.rotation.set(Math.PI * 0.42, 0, -0.14);
-    // Offset mesh so its right-side root sits at pivot origin (0,0,0)
-    branchObj.position.set(-1.75, 0.1, 0);
+    // New fine-art branch.glb is exported natively in Y-up facing +Z with root at (0,0,0)
     pivot.add(branchObj);
     measure();
     renderFrame(0);
