@@ -22,7 +22,7 @@ const links = [...Object.entries(site.links ?? {}), ['CV', `${base}cv.pdf`]];
 </head>
 <body class="poster-page">
   <section class="hero" aria-labelledby="hero-name">
-    <div class="poster-art" style={`background-image: url('${base}art/sg-poster.jpg')`} aria-hidden="true"></div>
+    <div class="poster-art" style={`background-image: url('${base}art/sg-poster.webp')`} aria-hidden="true"></div>
     <div class="poster-vignette" aria-hidden="true"></div>
     <div class="print-grain" aria-hidden="true"></div>
 
@@ -360,8 +360,11 @@ const links = [...Object.entries(site.links ?? {}), ['CV', `${base}cv.pdf`]];
       background: #080b10;
     }
     .poster-art {
-      position: absolute; inset: 0; z-index: 0;
-      background-size: cover; background-position: 62% center;
+      position: absolute; top: 0; right: 0; bottom: 0; width: min(100%, 134vh); z-index: 0;
+      background-color: #080b10;
+      background-size: cover; background-position: right center; background-repeat: no-repeat;
+      -webkit-mask-image: linear-gradient(to right, transparent 0%, #000 12%);
+      mask-image: linear-gradient(to right, transparent 0%, #000 12%);
     }
     .poster-vignette {
       position: absolute; inset: 0; z-index: 1; pointer-events: none;
