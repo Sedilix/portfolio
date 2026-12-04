@@ -1,6 +1,6 @@
 ---
 import site from '../data/site.json';
-import { base, seals, span, monthYear } from '../lib.js';
+import { base, span, monthYear } from '../lib.js';
 
 const current = site.projects.filter((p) => !p.archived);
 const past = site.projects.filter((p) => p.archived);
@@ -107,7 +107,6 @@ const favicon = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www
                 <span class="live-dot"></span>
                 <span>SG // EDITION 2026</span>
               </div>
-              {seals.active && <img class="pass-seal" src={seals.active} alt="Status: active" width="30" height="30" draggable="false" />}
             </div>
 
             <p class="card-name" aria-hidden="true">
@@ -563,7 +562,6 @@ const favicon = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www
     .card-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; }
     .pass-meta { display: flex; align-items: center; gap: 7px; font-family: var(--mono); font-size: 9.5px; letter-spacing: 0.12em; color: #a5a9b5; }
     .live-dot { width: 6px; height: 6px; border-radius: 50%; background: #34d399; box-shadow: 0 0 8px rgba(52, 211, 153, 0.8); }
-    .pass-seal { opacity: 0.92; filter: drop-shadow(0 0 6px rgba(196, 60, 46, 0.45)); }
 
     .card-name {
       margin: 0 0 18px; font-family: var(--serif); font-size: 2.3rem; line-height: 0.98;
