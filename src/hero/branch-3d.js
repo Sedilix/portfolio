@@ -99,7 +99,6 @@ if (hero && canvas && modelUrl) {
   const renderFrame = (elapsed) => {
     if (branchObj) {
       const m = reduced ? 0 : 1;
-      const audio = reduced ? 0 : (window.__audioEnergy?.level || 0);
       // Gentle organic 3D wind sway + interactive 3D mouse rotation & brush bend
       const windZ = Math.sin(elapsed * 1.15 * m) * 0.032 + Math.cos(elapsed * 0.68 * m) * 0.015;
       const windY = Math.cos(elapsed * 0.85 * m) * 0.048;
@@ -116,9 +115,8 @@ if (hero && canvas && modelUrl) {
       pivot.rotation.set(
         windX + mousePitch * 0.65 + dy * prox * 0.30,
         windY - mouseYaw + dx * prox * 0.24,
-        windZ - prox * 0.075 + audio * 0.045 * Math.sin(elapsed * 5.8)
+        windZ - prox * 0.075
       );
-      keyLight.intensity = 1.75 + audio * 0.75;
     }
     renderer.render(scene, camera);
   };
