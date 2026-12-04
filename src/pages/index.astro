@@ -8,20 +8,45 @@ const now = site.positions[0];
 const host = (url) => { try { return new URL(url).hostname.replace(/^www\./, ''); } catch { return url; } };
 const page = (p) => p.bodyHtml && `${base}projects/${p.slug}.html`;
 const links = [...Object.entries(site.links ?? {}), ['CV', `${base}cv.pdf`]];
+const ogImage = `${Astro.site ? new URL(base, Astro.site).href : base}art/sg-poster.webp`;
+const favicon = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ebd2a0"/><stop offset="1" stop-color="#b89151"/></linearGradient></defs><rect width="64" height="64" rx="12" fill="url(#g)"/><text x="50%" y="54%" dominant-baseline="middle" text-anchor="middle" font-family="Impact,sans-serif" font-size="34" letter-spacing="2" fill="#080b10">BL</text></svg>')}`;
 ---
 <!doctype html>
 <html lang="en">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1" />
-  <title>{site.name}</title>
+  <title>{site.name} — Builder &amp; Founder</title>
   <meta name="description" content={site.headline} />
+  <meta name="theme-color" content="#080b10" />
+  <link rel="icon" type="image/svg+xml" href={favicon} />
+  <meta property="og:title" content={`${site.name} — Builder & Founder`} />
+  <meta property="og:description" content={site.headline} />
+  <meta property="og:type" content="website" />
+  <meta property="og:image" content={ogImage} />
+  <meta name="twitter:card" content="summary_large_image" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Rajdhani:wght@400;500;600;700&family=Arya:wght@400;700&family=Anton&display=swap" rel="stylesheet" />
 </head>
 <body class="poster-page">
-  <section class="hero" aria-labelledby="hero-name">
+  <!-- Minimal sticky top bar that fades in once scrolled past the hero -->
+  <div class="sticky-bar" aria-hidden="true">
+    <div class="wrap sticky-inner">
+      <a href="#top" class="sticky-brand">
+        <span class="sticky-crest">BL</span>
+        <span>{site.name}</span>
+      </a>
+      <nav class="sticky-nav" aria-label="Quick navigation">
+        <a href="#companies">Ventures</a>
+        <a href="#builds">Builds</a>
+        <a href="#experience">Experience</a>
+        <a href={`${base}cv.pdf`} class="nav-cv">CV ↗</a>
+      </nav>
+    </div>
+  </div>
+
+  <section id="top" class="hero" aria-labelledby="hero-name">
     <div class="poster-art" style={`background-image: url('${base}art/sg-poster.webp')`} aria-hidden="true"></div>
     <div class="poster-vignette" aria-hidden="true"></div>
     <div class="print-grain" aria-hidden="true"></div>
@@ -140,7 +165,7 @@ const links = [...Object.entries(site.links ?? {}), ['CV', `${base}cv.pdf`]];
 
   <main class="wrap">
     {site.summary && (
-      <section class="about" id="about">
+      <section class="about reveal" id="about">
         <p class="sec-kicker">00 / PROLOGUE</p>
         <p class="about-lead">{site.summary}</p>
       </section>
@@ -148,7 +173,7 @@ const links = [...Object.entries(site.links ?? {}), ['CV', `${base}cv.pdf`]];
 
     {site.companies.length > 0 && (
       <section id="companies" class="section">
-        <div class="sec-head">
+        <div class="sec-head reveal">
           <span class="sec-num">01</span>
           <div>
             <p class="sec-kicker">FOUNDER &amp; CO-FOUNDER</p>
@@ -158,17 +183,17 @@ const links = [...Object.entries(site.links ?? {}), ['CV', `${base}cv.pdf`]];
 
         <div class="venture-grid">
           {site.companies.map((c) => (
-            <article class="folio-card">
+            <article class="folio-card glow-card reveal">
               <div class="fc-top">
                 <div class="fc-logo">
-                  {c.logoDark || c.logo ? <img src={`${base}${c.logoDark || c.logo}`} alt="" loading="lazy" /> : <span>{c.title[0]}</span>}
+                  {c.logoDark || c.logo ? <img src={`${base}${c.logoDark || c.logo}`} alt="" /> : <span>{c.title[0]}</span>}
                 </div>
                 {seals[c.status] && <img class="micro-seal" src={seals[c.status]} alt={c.status} width="26" height="26" />}
               </div>
               <h3>{c.live ? <a href={c.live}>{c.title}</a> : c.title}</h3>
               {c.role && <p class="fc-role">{c.role}</p>}
               <p class="fc-desc">{c.tagline}</p>
-              {c.live && <p class="fc-link">{host(c.live)} <span>↗</span></p>}
+              {c.live && <p class="fc-link">{host(c.live)} <span class="arrow">↗</span></p>}
             </article>
           ))}
         </div>
@@ -176,7 +201,7 @@ const links = [...Object.entries(site.links ?? {}), ['CV', `${base}cv.pdf`]];
     )}
 
     <section id="builds" class="section">
-      <div class="sec-head">
+      <div class="sec-head reveal">
         <span class="sec-num">02</span>
         <div>
           <p class="sec-kicker">PRODUCTS &amp; EXPERIMENTS</p>
@@ -186,11 +211,11 @@ const links = [...Object.entries(site.links ?? {}), ['CV', `${base}cv.pdf`]];
 
       <div class="builds-list">
         {current.map((p, i) => (
-          <article class="build-row">
+          <article class="build-row reveal">
             <div class="build-idx">{String(i + 1).padStart(2, '0')}</div>
             <div class="build-id">
               <div class="fc-logo small">
-                {p.logo ? <img src={`${base}${p.logo}`} alt="" loading="lazy" /> : <span>{p.title[0]}</span>}
+                {p.logo ? <img src={`${base}${p.logo}`} alt="" /> : <span>{p.title[0]}</span>}
               </div>
               <div>
                 <h3>
@@ -215,7 +240,7 @@ const links = [...Object.entries(site.links ?? {}), ['CV', `${base}cv.pdf`]];
 
     {past.length > 0 && (
       <section class="section">
-        <div class="sec-head">
+        <div class="sec-head reveal">
           <span class="sec-num">02B</span>
           <div>
             <p class="sec-kicker">ARCHIVED</p>
@@ -224,11 +249,11 @@ const links = [...Object.entries(site.links ?? {}), ['CV', `${base}cv.pdf`]];
         </div>
         <div class="builds-list">
           {past.map((p, i) => (
-            <article class="build-row">
+            <article class="build-row reveal">
               <div class="build-idx">{String(i + 1).padStart(2, '0')}</div>
               <div class="build-id">
                 <div class="fc-logo small">
-                  {p.logo ? <img src={`${base}${p.logo}`} alt="" loading="lazy" /> : <span>{p.title[0]}</span>}
+                  {p.logo ? <img src={`${base}${p.logo}`} alt="" /> : <span>{p.title[0]}</span>}
                 </div>
                 <div>
                   <h3>{page(p) || p.live || p.repo ? <a href={page(p) || p.live || p.repo}>{p.title}</a> : p.title}</h3>
@@ -250,7 +275,7 @@ const links = [...Object.entries(site.links ?? {}), ['CV', `${base}cv.pdf`]];
     )}
 
     <section id="experience" class="section">
-      <div class="sec-head">
+      <div class="sec-head reveal">
         <span class="sec-num">03</span>
         <div>
           <p class="sec-kicker">FROM LINKEDIN</p>
@@ -263,11 +288,11 @@ const links = [...Object.entries(site.links ?? {}), ['CV', `${base}cv.pdf`]];
           const org = site.orgs?.[pos['Company Name']];
           const period = span(pos['Started On'], pos['Finished On']);
           return (
-            <div class="exp-row">
+            <div class="exp-row reveal">
               <div class="exp-period">{period || 'Current'}</div>
               <div class="exp-body">
                 <div class="exp-head">
-                  {org?.logo && <span class="exp-logo"><img src={`${base}${org.logo}`} alt="" loading="lazy" /></span>}
+                  {org?.logo && <span class="exp-logo"><img src={`${base}${org.logo}`} alt="" /></span>}
                   <h3>
                     {pos['Title']} <span class="dim">·</span>{' '}
                     {org?.url ? <a href={org.url}>{pos['Company Name']}</a> : pos['Company Name']}
@@ -282,7 +307,7 @@ const links = [...Object.entries(site.links ?? {}), ['CV', `${base}cv.pdf`]];
     </section>
 
     {(site.education.length > 0 || site.skills.length > 0) && (
-      <section class="section split">
+      <section class="section split reveal">
         {site.education.length > 0 && (
           <div>
             <div class="sec-head compact">
@@ -327,6 +352,26 @@ const links = [...Object.entries(site.links ?? {}), ['CV', `${base}cv.pdf`]];
 
   <script>
     import '../hero/badge.js';
+
+    // Mouse-tracked warm antique-gold specular sheen on venture cards
+    document.querySelectorAll('.glow-card').forEach((card) => {
+      card.addEventListener('pointermove', (e) => {
+        const r = card.getBoundingClientRect();
+        card.style.setProperty('--mx', `${e.clientX - r.left}px`);
+        card.style.setProperty('--my', `${e.clientY - r.top}px`);
+      });
+    });
+
+    // Reveal sticky top bar after scrolling past the hero
+    const hero = document.querySelector('.hero');
+    const sticky = document.querySelector('.sticky-bar');
+    if (hero && sticky) {
+      new IntersectionObserver(([entry]) => {
+        const show = !entry.isIntersecting;
+        sticky.classList.toggle('visible', show);
+        sticky.setAttribute('aria-hidden', String(!show));
+      }, { threshold: 0.12 }).observe(hero);
+    }
   </script>
 
   <style>
@@ -336,7 +381,7 @@ const links = [...Object.entries(site.links ?? {}), ['CV', `${base}cv.pdf`]];
       --fg: #f2ece0;
       --muted: #989dab;
       --gold: #d6b479;
-      --gold-dim: rgba(214, 180, 121, 0.24);
+      --gold-dim: rgba(214, 180, 121, 0.28);
       --seal: #c43c2e;
       --line: rgba(242, 236, 224, 0.11);
       --serif: 'Arya', sans-serif;
@@ -351,8 +396,27 @@ const links = [...Object.entries(site.links ?? {}), ['CV', `${base}cv.pdf`]];
       -webkit-font-smoothing: antialiased; overflow-x: clip;
     }
     a { color: inherit; }
+    a:focus-visible { outline: 2px solid var(--gold); outline-offset: 3px; border-radius: 3px; }
     .wrap { max-width: 1180px; margin: 0 auto; padding: 0 32px; }
 
+    /* Sticky nav bar revealed below the hero */
+    .sticky-bar {
+      position: fixed; top: 0; left: 0; right: 0; z-index: 60;
+      background: rgba(8, 11, 16, 0.82);
+      border-bottom: 1px solid rgba(214, 180, 121, 0.14);
+      backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
+      transform: translateY(-100%); opacity: 0; pointer-events: none;
+      transition: transform 0.3s cubic-bezier(.2,.8,.2,1), opacity 0.25s;
+    }
+    .sticky-bar.visible { transform: translateY(0); opacity: 1; pointer-events: auto; }
+    .sticky-inner { height: 56px; display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+    .sticky-brand { display: inline-flex; align-items: center; gap: 10px; text-decoration: none; font-family: var(--display); font-size: 15px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--gold); }
+    .sticky-crest { width: 26px; height: 26px; display: grid; place-items: center; font-size: 13px; color: #080b10; background: linear-gradient(145deg, #ebd2a0, #b89151); }
+    .sticky-nav { display: flex; align-items: center; gap: 22px; font-size: 13.5px; font-weight: 600; color: rgba(242, 236, 224, 0.8); }
+    .sticky-nav a { text-decoration: none; transition: color 0.2s; }
+    .sticky-nav a:hover { color: var(--gold); }
+
+    /* Hero */
     .hero {
       --x: 31%; --y: 23%; --card-w: clamp(266px, 22vw, 318px);
       position: relative; height: 100svh; min-height: 680px;
@@ -370,11 +434,11 @@ const links = [...Object.entries(site.links ?? {}), ['CV', `${base}cv.pdf`]];
       position: absolute; inset: 0; z-index: 1; pointer-events: none;
       background:
         linear-gradient(90deg, rgba(8, 11, 16, 0.65) 0%, rgba(8, 11, 16, 0.15) 36%, transparent 55%),
-        linear-gradient(180deg, rgba(8, 11, 16, 0.45) 0%, transparent 18%, transparent 82%, #080b10 100%);
+        linear-gradient(180deg, rgba(8, 11, 16, 0.55) 0%, transparent 20%, transparent 82%, #080b10 100%);
     }
     .print-grain {
       position: absolute; inset: 0; z-index: 2; pointer-events: none;
-      opacity: 0.2; mix-blend-mode: overlay;
+      opacity: 0.18; mix-blend-mode: overlay;
       background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.82' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
     }
 
@@ -384,7 +448,7 @@ const links = [...Object.entries(site.links ?? {}), ['CV', `${base}cv.pdf`]];
     }
     .crest-lockup { display: flex; align-items: center; gap: 14px; }
     .crest-box {
-      width: 44px; height: 44px; display: grid; place-items: center;
+      width: 44px; height: 44px; flex: none; display: grid; place-items: center;
       font-family: var(--display); font-size: 22px; font-weight: 400; letter-spacing: 0.05em;
       color: #080b10;
       background: linear-gradient(145deg, #ebd2a0, #b89151);
@@ -394,18 +458,21 @@ const links = [...Object.entries(site.links ?? {}), ['CV', `${base}cv.pdf`]];
       margin: 0; font-family: var(--display); font-weight: 400;
       font-size: 1.65rem; letter-spacing: 0.1em; text-transform: uppercase;
       color: var(--gold); line-height: 1;
+      text-shadow: 0 2px 16px rgba(8, 11, 16, 0.85);
     }
     .crest-sub {
       margin: 5px 0 0; font-family: var(--mono); font-size: 10px;
-      letter-spacing: 0.16em; color: rgba(242, 236, 224, 0.6);
+      letter-spacing: 0.16em; color: rgba(242, 236, 224, 0.68);
+      text-shadow: 0 1px 12px rgba(8, 11, 16, 0.9);
     }
 
     .poster-nav {
       display: flex; align-items: center; gap: 22px;
-      padding: 8px 16px; border-radius: 999px;
-      background: rgba(8, 11, 16, 0.62); border: 1px solid rgba(214, 180, 121, 0.22);
-      backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
-      font-size: 13.5px; font-weight: 600; color: rgba(242, 236, 224, 0.85);
+      padding: 8px 18px; border-radius: 999px;
+      background: rgba(8, 11, 16, 0.72); border: 1px solid rgba(214, 180, 121, 0.28);
+      backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.4);
+      font-size: 13.5px; font-weight: 600; color: rgba(242, 236, 224, 0.9);
     }
     .poster-nav a { text-decoration: none; transition: color 0.2s; }
     .poster-nav a:hover { color: var(--gold); }
@@ -529,6 +596,7 @@ const links = [...Object.entries(site.links ?? {}), ['CV', `${base}cv.pdf`]];
     .card-links a { text-decoration: none; color: #dfd7c6; border-bottom: 1px solid rgba(196, 60, 46, 0.65); padding-bottom: 1px; }
     .card-links a:hover { color: var(--gold); border-color: var(--gold); }
 
+    /* Sections */
     .about { padding: 88px 0 0; max-width: 780px; }
     .sec-kicker { margin: 0 0 8px; font-family: var(--mono); font-size: 10.5px; letter-spacing: 0.16em; color: var(--gold); }
     .about-lead { margin: 0; font-family: var(--serif); font-size: clamp(1.55rem, 2.6vw, 2.2rem); line-height: 1.4; color: #f2ece0; }
@@ -545,19 +613,28 @@ const links = [...Object.entries(site.links ?? {}), ['CV', `${base}cv.pdf`]];
     .venture-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; }
     .folio-card {
       position: relative; display: flex; flex-direction: column; padding: 28px;
-      border-radius: 10px;
-      background: linear-gradient(180deg, rgba(214, 180, 121, 0.045), rgba(14, 18, 26, 0.92));
+      border-radius: 12px; overflow: hidden;
+      background: linear-gradient(180deg, rgba(214, 180, 121, 0.05), rgba(14, 18, 26, 0.94));
       border: 1px solid var(--line);
-      transition: transform 0.25s, border-color 0.25s;
+      box-shadow: inset 0 1px 0 rgba(255, 240, 210, 0.06);
+      transition: transform 0.28s cubic-bezier(.2,.8,.2,1), border-color 0.28s;
+    }
+    .folio-card::before {
+      content: ''; position: absolute; inset: 0; pointer-events: none; opacity: 0;
+      background: radial-gradient(380px circle at var(--mx, 50%) var(--my, 0%), rgba(214, 180, 121, 0.12), transparent 60%);
+      transition: opacity 0.3s;
     }
     .folio-card:hover { transform: translateY(-4px); border-color: var(--gold-dim); }
+    .folio-card:hover::before { opacity: 1; }
+    .folio-card:hover .arrow { transform: translate(2px, -2px); color: var(--gold); }
+
     .fc-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 22px; }
     .fc-logo {
-      width: 48px; height: 48px; border-radius: 10px; padding: 8px;
-      display: grid; place-items: center; background: rgba(255,255,255,0.05); border: 1px solid var(--line);
+      width: 48px; height: 48px; border-radius: 11px; padding: 7px; overflow: hidden;
+      display: grid; place-items: center; background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.12);
     }
-    .fc-logo.small { width: 40px; height: 40px; padding: 6px; flex: none; }
-    .fc-logo img { max-width: 100%; max-height: 100%; object-fit: contain; }
+    .fc-logo.small { width: 42px; height: 42px; padding: 6px; flex: none; }
+    .fc-logo img { width: 100%; height: 100%; object-fit: contain; border-radius: 5px; }
     .fc-logo span { font-family: var(--serif); font-size: 20px; color: var(--gold); }
     .micro-seal { opacity: 0.88; }
     .folio-card h3 { margin: 0 0 6px; font-family: var(--serif); font-weight: 700; font-size: 1.65rem; line-height: 1.15; }
@@ -566,12 +643,17 @@ const links = [...Object.entries(site.links ?? {}), ['CV', `${base}cv.pdf`]];
     .fc-role { margin: 0 0 12px; font-family: var(--mono); font-size: 10.5px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--gold); }
     .fc-desc { margin: 0; font-size: 15.5px; font-weight: 500; line-height: 1.55; color: var(--muted); }
     .fc-link { margin: auto 0 0; padding-top: 22px; font-family: var(--mono); font-size: 12px; color: var(--fg); display: flex; justify-content: space-between; }
+    .arrow { transition: transform 0.2s, color 0.2s; }
 
     .builds-list { border-top: 1px solid var(--line); }
     .build-row {
+      position: relative;
       display: grid; grid-template-columns: 44px 1.1fr 1.3fr auto; gap: 24px; align-items: start;
-      padding: 26px 0; border-bottom: 1px solid var(--line);
+      padding: 26px 14px; margin: 0 -14px; border-radius: 10px;
+      border-bottom: 1px solid var(--line);
+      transition: background 0.22s;
     }
+    .build-row:hover { background: rgba(214, 180, 121, 0.04); }
     .build-idx { font-family: var(--display); font-size: 15px; letter-spacing: 0.05em; color: var(--gold); padding-top: 6px; }
     .build-id { display: flex; gap: 16px; align-items: flex-start; }
     .build-id h3 { margin: 0 0 4px; font-family: var(--serif); font-weight: 700; font-size: 1.55rem; line-height: 1.15; }
@@ -585,14 +667,21 @@ const links = [...Object.entries(site.links ?? {}), ['CV', `${base}cv.pdf`]];
     .build-links a:hover { text-decoration: underline; }
 
     .exp-list { border-top: 1px solid var(--line); }
-    .exp-row { display: grid; grid-template-columns: 190px 1fr; gap: 24px; padding: 24px 0; border-bottom: 1px solid var(--line); }
+    .exp-row {
+      display: grid; grid-template-columns: 190px 1fr; gap: 24px;
+      padding: 24px 14px; margin: 0 -14px; border-radius: 10px;
+      border-bottom: 1px solid var(--line);
+      transition: background 0.22s;
+    }
+    .exp-row:hover { background: rgba(255, 255, 255, 0.02); }
     .exp-period { font-family: var(--mono); font-size: 12px; color: var(--muted); padding-top: 4px; }
     .exp-head { display: flex; align-items: center; gap: 12px; }
-    .exp-logo { width: 32px; height: 32px; border-radius: 6px; padding: 5px; display: grid; place-items: center; background: rgba(255,255,255,0.05); border: 1px solid var(--line); flex: none; }
-    .exp-logo img { width: 100%; height: 100%; object-fit: contain; }
+    .exp-logo { width: 34px; height: 34px; border-radius: 7px; padding: 4px; overflow: hidden; display: grid; place-items: center; background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.12); flex: none; }
+    .exp-logo img { width: 100%; height: 100%; object-fit: contain; border-radius: 4px; }
     .exp-head h3 { margin: 0; font-size: 16.5px; font-weight: 600; }
     .exp-head .dim { color: #5c6272; }
-    .exp-head a { text-decoration: none; border-bottom: 1px solid rgba(214, 180, 121, 0.4); }
+    .exp-head a { text-decoration: none; border-bottom: 1px solid rgba(214, 180, 121, 0.4); transition: color 0.2s, border-color 0.2s; }
+    .exp-head a:hover { color: var(--gold); border-color: var(--gold); }
     .exp-desc { margin: 10px 0 0; font-size: 15px; font-weight: 500; line-height: 1.65; color: var(--muted); max-width: 66ch; white-space: pre-line; }
 
     .split { display: grid; grid-template-columns: 1fr 1fr; gap: 48px; }
@@ -605,13 +694,54 @@ const links = [...Object.entries(site.links ?? {}), ['CV', `${base}cv.pdf`]];
     .footer { margin-top: 96px; border-top: 1px solid var(--line); padding: 28px 0; }
     .footer-inner { display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; font-family: var(--mono); font-size: 11px; color: var(--muted); }
 
+    /* Pure CSS scroll-driven reveals & subtle hero parallax */
+    @media (prefers-reduced-motion: no-preference) {
+      @supports (animation-timeline: view()) {
+        .reveal {
+          animation: rise linear both;
+          animation-timeline: view();
+          animation-range: entry 0% entry 32%;
+        }
+        .poster-art {
+          animation: drift linear both;
+          animation-timeline: scroll(root);
+          animation-range: 0 100vh;
+        }
+      }
+    }
+    @keyframes rise { from { opacity: 0; translate: 0 24px; } to { opacity: 1; translate: 0 0; } }
+    @keyframes drift { to { translate: 0 10vh; } }
+
     @media (max-width: 960px) {
-      .hero { --x: 50%; --y: 17%; --card-w: min(76vw, 290px); }
-      .poster-nav, .pf-tag, .pf-hint { display: none; }
+      .wrap { padding: 0 20px; }
+      .hero { --x: 50%; --y: 22%; --card-w: min(76vw, 272px); min-height: 640px; }
+      .poster-art {
+        width: 100%;
+        background-position: 78% center;
+        opacity: 0.85;
+        -webkit-mask-image: none;
+        mask-image: none;
+      }
+      .poster-vignette {
+        background:
+          linear-gradient(180deg, rgba(8, 11, 16, 0.88) 0%, rgba(8, 11, 16, 0.25) 26%, rgba(8, 11, 16, 0.32) 72%, #080b10 100%);
+      }
+      .poster-top { top: 18px; left: 20px; right: 20px; }
+      .crest-box { width: 36px; height: 36px; font-size: 18px; }
+      .crest-title { font-size: 1.35rem; }
+      .crest-sub { font-size: 9px; }
+      .poster-nav, .pf-tag, .pf-hint, .pf-div { display: none; }
+      .poster-foot { left: 20px; right: 20px; bottom: 20px; }
+      .badge .card { padding: 16px 14px 14px; }
+      .card-name { font-size: 1.95rem; margin-bottom: 14px; }
+      .value { font-size: 12.5px; }
+      .chips a { font-size: 9.5px; padding: 2px 6px; }
+      .card-links { font-size: 11.5px; gap: 5px 10px; }
       .venture-grid, .split { grid-template-columns: 1fr; }
-      .build-row { grid-template-columns: 1fr; gap: 12px; }
+      .build-row { grid-template-columns: 1fr; gap: 12px; padding: 22px 0; margin: 0; }
       .build-links { flex-direction: row; align-items: center; }
-      .exp-row { grid-template-columns: 1fr; gap: 8px; }
+      .exp-row { grid-template-columns: 1fr; gap: 8px; padding: 20px 0; margin: 0; }
+      .sticky-nav { gap: 14px; font-size: 12.5px; }
     }
   </style>
 </body>

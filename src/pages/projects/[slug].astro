@@ -9,6 +9,7 @@ export function getStaticPaths() {
 
 const { project: p, next } = Astro.props;
 const host = (url) => { try { return new URL(url).hostname.replace(/^www\./, ''); } catch { return url; } };
+const favicon = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ebd2a0"/><stop offset="1" stop-color="#b89151"/></linearGradient></defs><rect width="64" height="64" rx="12" fill="url(#g)"/><text x="50%" y="54%" dominant-baseline="middle" text-anchor="middle" font-family="Impact,sans-serif" font-size="34" letter-spacing="2" fill="#080b10">BL</text></svg>')}`;
 ---
 <!doctype html>
 <html lang="en">
@@ -17,6 +18,8 @@ const host = (url) => { try { return new URL(url).hostname.replace(/^www\./, '')
   <meta name="viewport" content="width=device-width,initial-scale=1" />
   <title>{p.title} · {site.name}</title>
   <meta name="description" content={p.tagline} />
+  <meta name="theme-color" content="#080b10" />
+  <link rel="icon" type="image/svg+xml" href={favicon} />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Rajdhani:wght@400;500;600;700&family=Arya:wght@400;700&family=Anton&display=swap" rel="stylesheet" />

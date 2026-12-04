@@ -1,8 +1,0 @@
----
-import { monthYear } from '../lib.js';
-
-const { project: p } = Astro.props;
-const facts = [p.language, p.updated && `updated ${monthYear(p.updated)}`].filter(Boolean).join(' · ');
----
-{facts && <p class="meta">{facts}</p>}
-{p.tags.length > 0 && <p class="tags">{p.tags.map((t) => <span>{t}</span>)}</p>}
