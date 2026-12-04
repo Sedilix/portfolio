@@ -39,7 +39,7 @@ const favicon = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www
               <img src={`${base}${p.logo}`} alt="" />
             </div>
           )}
-          <p class="kicker">BUILD CASE STUDY</p>
+          <p class="kicker">BUILD CASE STUDY{p.status === 'wip' ? ' · WIP' : ''}</p>
           <h1>{p.title}</h1>
           <p class="tagline">{p.tagline}</p>
 

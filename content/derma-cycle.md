@@ -1,6 +1,7 @@
 ---
 title: DermaAI / DermaCycle
 tagline: A skincare routine planner that catches ingredient clashes
+status: wip
 tags: [skincare, ai, mobile]
 featured: true
 order: 2
