@@ -15,14 +15,32 @@ try {
 
 if (strip && btn && barsWrap && tracks.length > 0) {
   const SEGMENTS = 26;
+  const SVG_NS = 'http://www.w3.org/2000/svg';
+  const STEP = 5;
+  const BAR_W = 3.2;
+  const VIEW_W = (SEGMENTS - 1) * STEP + BAR_W;
+  const svg = document.createElementNS(SVG_NS, 'svg');
+  svg.setAttribute('class', 'vu-svg');
+  svg.setAttribute('viewBox', `0 0 ${VIEW_W} 11`);
+  svg.setAttribute('preserveAspectRatio', 'none');
+  svg.setAttribute('shape-rendering', 'geometricPrecision');
+  svg.setAttribute('aria-hidden', 'true');
+
   const leds = [];
   for (let i = 0; i < SEGMENTS; i++) {
-    const el = document.createElement('i');
+    const el = document.createElementNS(SVG_NS, 'rect');
     const ratio = i / (SEGMENTS - 1);
-    el.className = ratio >= 0.85 ? 'led red' : ratio >= 0.65 ? 'led amber' : 'led green';
-    barsWrap.appendChild(el);
+    const zone = ratio >= 0.85 ? 'red' : ratio >= 0.65 ? 'amber' : 'green';
+    el.setAttribute('class', `led ${zone}`);
+    el.setAttribute('x', String(i * STEP));
+    el.setAttribute('y', '0.5');
+    el.setAttribute('width', String(BAR_W));
+    el.setAttribute('height', '10');
+    el.setAttribute('rx', '0.8');
+    svg.appendChild(el);
     leds.push(el);
   }
+  barsWrap.appendChild(svg);
 
   let trackIdx = 0;
   const audio = new Audio(tracks[0].src);

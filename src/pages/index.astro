@@ -654,24 +654,26 @@ const favicon = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www
     .serial-strip.playing .vu-toggle .icon-play { display: none; }
     .serial-strip.playing .vu-toggle .icon-pause { display: block; }
     .vu-bars {
-      flex: 1; height: 11px; display: flex; align-items: center; gap: 2px; cursor: pointer;
+      flex: 1; height: 11px; display: flex; align-items: center; cursor: pointer;
+    }
+    .vu-bars :global(.vu-svg) {
+      display: block; width: 100%; height: 11px; overflow: visible;
     }
     .vu-bars :global(.led) {
-      flex: 1; height: 100%; border-radius: 1px;
-      background: rgba(214, 180, 121, 0.22);
-      transition: background 0.06s, box-shadow 0.06s;
+      fill: rgba(214, 180, 121, 0.22);
+      transition: fill 0.06s;
     }
     .vu-bars :global(.led.green.on), .vu-bars :global(.led.green.peak) {
-      background: #22c55e;
-      box-shadow: 0 0 6px rgba(34, 197, 94, 0.65);
+      fill: #22c55e;
+      filter: drop-shadow(0 0 3px rgba(34, 197, 94, 0.65));
     }
     .vu-bars :global(.led.amber.on), .vu-bars :global(.led.amber.peak) {
-      background: #f59e0b;
-      box-shadow: 0 0 6px rgba(245, 158, 11, 0.7);
+      fill: #f59e0b;
+      filter: drop-shadow(0 0 3px rgba(245, 158, 11, 0.7));
     }
     .vu-bars :global(.led.red.on), .vu-bars :global(.led.red.peak) {
-      background: #ef4444;
-      box-shadow: 0 0 8px rgba(239, 68, 68, 0.85);
+      fill: #ef4444;
+      filter: drop-shadow(0 0 4px rgba(239, 68, 68, 0.85));
     }
 
     .card-links { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; font-size: 12.5px; font-weight: 600; }
