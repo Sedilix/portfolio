@@ -86,6 +86,38 @@ void main() {
     ? texture(uTex, uv).rgb
     : obsidian;
 
+  // Gentle breeze drift & billow on the 3 gongbi cloud clusters only (exact original art style, zero building/tree warp)
+  if (uMotion > 0.5 && uv.y < 0.33 && uv.x > 0.40 && uv.x < 0.83) {
+    // Cloud 1: upper center-right sky between torn edge and Supertree canopy
+    vec2 d1 = (uv - vec2(0.618, 0.112)) / vec2(0.072, 0.056);
+    float m1 = smoothstep(1.0, 0.25, dot(d1, d1)) * smoothstep(0.684, 0.660, uv.x);
+
+    // Cloud 2: mid-left sky above Marina Bay Sands SkyPark (buffered cleanly away from the torn paper edge)
+    float tornU = 0.532 - uv.y * 0.45;
+    vec2 d2 = (uv - vec2(0.528, 0.195)) / vec2(0.088, 0.056);
+    float m2 = smoothstep(1.0, 0.28, dot(d2, d2))
+             * smoothstep(tornU + 0.016, tornU + 0.044, uv.x)
+             * smoothstep(0.264, 0.242, uv.y);
+
+    // Cloud 3: lower-right sky tucked between MBS bow and Supertree trunk
+    vec2 d3 = (uv - vec2(0.764, 0.272)) / vec2(0.044, 0.038);
+    float m3 = smoothstep(1.0, 0.25, dot(d3, d3))
+             * smoothstep(0.720, 0.734, uv.x)
+             * smoothstep(0.812, 0.794, uv.x);
+
+    float cloudMask = clamp(m1 + m2 + m3, 0.0, 1.0);
+    if (cloudMask > 0.005) {
+      vec2 drift1 = vec2(sin(uTime * 0.34) * 0.014, cos(uTime * 0.26) * 0.0030);
+      vec2 drift2 = vec2(sin(uTime * 0.28 + 1.8) * 0.012, cos(uTime * 0.22 + 0.9) * 0.0026);
+      vec2 drift3 = vec2(sin(uTime * 0.38 + 3.4) * 0.006, cos(uTime * 0.30 + 2.1) * 0.0020);
+      vec2 billow = vec2(
+        sin(uv.y * 42.0 - uTime * 0.85) * 0.0014,
+        cos(uv.x * 34.0 - uTime * 0.70) * 0.0010
+      ) * cloudMask;
+      uv -= (drift1 * m1 + drift2 * m2 + drift3 * m3 + billow);
+    }
+  }
+
   // Living Marina Bay water ripples + interactive cursor wake across the bay
   float waterMask = smoothstep(0.66, 0.72, uv.y) * smoothstep(0.89, 0.83, uv.y)
                   * smoothstep(0.06, 0.16, dot(probe, vec3(0.3, 0.59, 0.11)));
