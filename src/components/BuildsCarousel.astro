@@ -51,6 +51,12 @@ const themes = {
                   <span class="slide-sep">/</span>
                   <span>{theme.label}</span>
                   {p.status === 'wip' && <span class="wip-badge">WIP</span>}
+                  {p.program && (
+                    <a href="https://mambamvp.com" target="_blank" rel="noopener noreferrer" class="program-badge">
+                      <img src={`${base}logos/mamba.png`} alt="" width="13" height="13" />
+                      <span>{p.program} Program</span>
+                    </a>
+                  )}
                 </div>
 
                 <div class="slide-title-row">
@@ -301,6 +307,16 @@ const themes = {
     color: #fbbf24; background: rgba(251, 191, 36, 0.14);
     border: 1px solid rgba(251, 191, 36, 0.38);
   }
+  .program-badge {
+    display: inline-flex; align-items: center; gap: 6px;
+    margin-left: 8px; padding: 3px 9px; border-radius: 999px;
+    text-decoration: none; font-size: 9.5px; font-weight: 600; letter-spacing: 0.08em;
+    color: #fdba74; background: rgba(249, 115, 22, 0.12);
+    border: 1px solid rgba(249, 115, 22, 0.35);
+    transition: background 0.2s, border-color 0.2s;
+  }
+  .program-badge:hover { background: rgba(249, 115, 22, 0.22); border-color: #fb923c; }
+  .program-badge img { border-radius: 3px; object-fit: contain; }
 
   .slide-title-row { display: flex; align-items: center; gap: 16px; margin-bottom: 12px; }
   .slide-logo { width: 52px; height: 52px; object-fit: contain; border-radius: 10px; flex: none; }

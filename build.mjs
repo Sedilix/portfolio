@@ -123,7 +123,7 @@ async function loadWritten() {
   const entries = await Promise.all(files.map(async (file) => {
     const { data, body } = frontmatter(await readFile(`content/${file}`, 'utf8'));
     return {
-      slug: file.slice(0, -3), kind: data.kind ?? 'build', role: data.role ?? '', hidden: !!data.hidden,
+      slug: file.slice(0, -3), kind: data.kind ?? 'build', role: data.role ?? '', program: data.program ?? '', hidden: !!data.hidden,
       title: data.title ?? file.slice(0, -3), tagline: data.tagline ?? '', status: data.status ?? '', tags: data.tags ?? [],
       language: null, repo: data.repo ?? null, live: data.live ?? null, logo: data.logo ?? null, logoDark: data.logoDark ?? null,
       updated: '', featured: !!data.featured, order: data.order ?? 999, archived: data.status === 'archived',
