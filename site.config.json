@@ -10,7 +10,13 @@
   "links": {
     "LinkedIn": "https://www.linkedin.com/in/sedilix",
     "GitHub": "https://github.com/Sedilix",
+    "SoundCloud": "https://on.soundcloud.com/FKCOd7I0F3MllUuULD",
     "Book a call": "https://calendar.app.google/B47FnbKGAhJaBRa16"
+  },
+  "music": {
+    "band": "Made With Monsters",
+    "spotify": "https://open.spotify.com/artist/1Kq8uju3bRYu0uxXspI9mB?si=RSjyAmTsQsiG8q9rd9GZsw",
+    "soundcloud": "https://on.soundcloud.com/FKCOd7I0F3MllUuULD"
   },
   "orgs": {
     "cybrdeck": { "url": "https://cybrdeck.com", "logo": "logos/cybrdeck-icon.png" },
