@@ -82,10 +82,6 @@ void main() {
   vec2 perspShift = vec2(uCam.x * 0.021, uCam.y * 0.014);
   vec2 uv = baseUV - perspShift * (depth - 0.28);
 
-  vec3 probe = (uv.x >= 0.0 && uv.x <= 1.0 && uv.y >= 0.0 && uv.y <= 1.0)
-    ? texture(uTex, uv).rgb
-    : obsidian;
-
   // Gentle breeze drift & billow on the 3 gongbi cloud clusters only (exact original art style, zero building/tree warp)
   if (uMotion > 0.5 && uv.y < 0.33 && uv.x > 0.40 && uv.x < 0.83) {
     // Cloud 1: upper center-right sky between torn edge and Supertree canopy
@@ -118,21 +114,28 @@ void main() {
     }
   }
 
-  // Living Marina Bay water ripples + interactive cursor wake across the bay (masked around the promenade figure)
-  vec2 figD = (uv - vec2(0.368, 0.825)) / vec2(0.036, 0.095);
+  // Living Marina Bay water ripples strictly inside the water surface polygon
+  // (keeps seawall, pavilions, trees, diagonal railing, boardwalk, torn edges & Benjamin 100% static)
+  vec2 figD = (uv - vec2(0.368, 0.820)) / vec2(0.038, 0.100);
   float notFigure = smoothstep(0.65, 1.15, dot(figD, figD));
-  float waterMask = smoothstep(0.66, 0.72, uv.y) * smoothstep(0.89, 0.83, uv.y)
-                  * smoothstep(0.06, 0.16, dot(probe, vec3(0.3, 0.59, 0.11)))
+  float waterTopV = mix(0.710, 0.724, smoothstep(0.46, 0.56, uv.x));
+  float waterBotV = min(0.868, 0.930 - uv.x * 0.195);
+  float leftTearU = 0.545 - uv.y * 0.530;
+  float rightTearU = 1.030 - uv.y * 0.440;
+  float waterMask = smoothstep(waterTopV, waterTopV + 0.014, uv.y)
+                  * smoothstep(waterBotV, waterBotV - 0.016, uv.y)
+                  * smoothstep(leftTearU + 0.012, leftTearU + 0.030, uv.x)
+                  * smoothstep(rightTearU - 0.010, rightTearU - 0.028, uv.x)
                   * notFigure;
   if (waterMask > 0.01 && uMotion > 0.5) {
-    float t = uTime * 1.45;
-    float w1 = sin(uv.y * 135.0 - t * 2.4 + uv.x * 24.0) * 0.0014;
-    float w2 = (noise(vec2(uv.x * 42.0 + t * 0.4, uv.y * 105.0 - t * 0.55)) - 0.5) * 0.0028;
+    float t = uTime * 1.35;
+    float w1 = sin(uv.y * 145.0 - t * 2.2 + uv.x * 22.0) * 0.0018;
+    float w2 = (noise(vec2(uv.x * 46.0 + t * 0.42, uv.y * 115.0 - t * 0.52)) - 0.5) * 0.0032;
     float pDist = length(uvScreen - uPointer);
-    float pWave = sin(pDist * 48.0 - uTime * 7.2) * exp(-pDist * 7.5) * 0.0042;
-    float audioRipple = (1.0 + uAudio * 0.8);
+    float pWave = sin(pDist * 48.0 - uTime * 7.0) * exp(-pDist * 7.5) * 0.0040;
+    float audioRipple = (1.0 + uAudio * 0.75);
     uv.x += (w1 + w2 + pWave) * waterMask * audioRipple;
-    uv.y += (w2 * 0.45 + pWave * 0.4) * waterMask * audioRipple;
+    uv.y += (w2 * 0.30 + pWave * 0.25) * waterMask * audioRipple;
   }
 
   vec3 col = obsidian;
