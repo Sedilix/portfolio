@@ -54,18 +54,12 @@ vec2 heroToImgUV(vec2 heroPx) {
   return (rel - offset) / drawSize;
 }
 
-// Estimate procedural 3D depth map (0 = far sky/obsidian, 1 = foreground Supertree/promenade)
-float estimateDepth(vec2 uv, vec3 col) {
-  float luma = dot(col, vec3(0.299, 0.587, 0.114));
-  // Dark obsidian background sits behind the torn reveal
-  float inTear = smoothstep(0.06, 0.18, luma);
-  // Foreground Supertree & bougainvillea on right-upper tear
-  float supertree = smoothstep(0.62, 0.88, uv.x) * smoothstep(0.62, 0.12, uv.y);
-  // Foreground waterfront & spotlight pool at bottom
-  float foreground = smoothstep(0.68, 0.96, uv.y);
-  // Midground Marina Bay Sands & skyline towers
-  float skyline = smoothstep(0.24, 0.52, uv.y) * smoothstep(0.84, 0.58, uv.y) * smoothstep(0.22, 0.45, uv.x);
-  return inTear * clamp(0.18 + skyline * 0.42 + foreground * 0.55 + supertree * 0.65, 0.0, 1.0);
+// Smooth spatial 3D depth map (no harsh luminance discontinuities along torn ink edges)
+float estimateDepth(vec2 uv) {
+  float supertree = smoothstep(0.55, 0.92, uv.x) * smoothstep(0.65, 0.10, uv.y);
+  float foreground = smoothstep(0.64, 0.98, uv.y);
+  float skyline = smoothstep(0.22, 0.50, uv.y) * smoothstep(0.86, 0.56, uv.y) * smoothstep(0.18, 0.45, uv.x);
+  return clamp(0.15 + skyline * 0.35 + foreground * 0.48 + supertree * 0.38, 0.0, 1.0);
 }
 
 void main() {
@@ -76,22 +70,14 @@ void main() {
   // Base UV in artwork space
   vec2 baseUV = heroToImgUV(heroPx);
 
-  // Subtle 3D perspective camera tilt + depth-layered parallax
+  // Smooth 3D perspective camera tilt + depth-layered parallax (artifact-free along torn branch)
   vec2 centered = uvScreen - 0.5;
-  vec2 perspShift = vec2(uCam.x * 0.012, uCam.y * 0.009) * (1.0 + length(centered) * 0.35);
-
-  vec3 probe = (baseUV.x >= 0.0 && baseUV.x <= 1.0 && baseUV.y >= 0.0 && baseUV.y <= 1.0)
-    ? texture(uTex, baseUV).rgb
+  vec2 perspShift = vec2(uCam.x * 0.011, uCam.y * 0.008) * (1.0 + length(centered) * 0.3);
+  float depth = estimateDepth(baseUV);
+  vec2 uv = baseUV - perspShift * (depth - 0.3) * 1.3;
+  vec3 probe2 = (uv.x >= 0.0 && uv.x <= 1.0 && uv.y >= 0.0 && uv.y <= 1.0)
+    ? texture(uTex, uv).rgb
     : obsidian;
-  float depth = estimateDepth(baseUV, probe);
-
-  // Iterative 2-step parallax occlusion mapping for smooth 3D relief
-  vec2 parUV = baseUV - perspShift * (depth - 0.25) * 1.45;
-  vec3 probe2 = (parUV.x >= 0.0 && parUV.x <= 1.0 && parUV.y >= 0.0 && parUV.y <= 1.0)
-    ? texture(uTex, parUV).rgb
-    : obsidian;
-  float depth2 = estimateDepth(parUV, probe2);
-  vec2 uv = baseUV - perspShift * (0.5 * (depth + depth2) - 0.25) * 1.45;
 
   // Gentle breathing water ripples in the Marina Bay region (uv.y between 0.68 and 0.87)
   float waterMask = smoothstep(0.67, 0.72, uv.y) * smoothstep(0.89, 0.84, uv.y)
@@ -201,9 +187,9 @@ void main() {
 
   gl_Position = vec4(proj.x, -proj.y, 0.0, 1.0);
 
-  // Depth-of-field point size
-  float basePx = (kind < 0.5 ? 5.8 : (kind < 1.5 ? 8.2 : 3.4)) * aParams.y;
-  gl_PointSize = clamp(basePx * invZ * uDpr * (1.0 + influence * 0.55), 1.5, 22.0);
+  // Depth-of-field point size (fine, crisp atmospheric motes — no oversized blobs)
+  float basePx = (kind < 0.5 ? 4.4 : 2.8) * aParams.y;
+  gl_PointSize = clamp(basePx * invZ * uDpr * (1.0 + influence * 0.45), 1.4, 11.0);
 
   vKind = kind;
   vDepth = clamp((2.4 - pos.z) / 2.0, 0.15, 1.0);
@@ -233,21 +219,15 @@ void main() {
 
   if (vKind < 0.5) {
     // Warm antique-gold glowing ember with bright core + soft bokeh halo
-    float core = exp(-r * r * 36.0);
-    float halo = smoothstep(0.5, 0.05, r) * 0.55;
+    float core = exp(-r * r * 38.0);
+    float halo = smoothstep(0.5, 0.05, r) * 0.48;
     col = mix(vec3(0.84, 0.68, 0.42), vec3(1.0, 0.95, 0.82), core);
-    alpha = (core + halo) * vAlpha * vTwinkle * 0.9;
-  } else if (vKind < 1.5) {
-    // Delicate stylized crimson bougainvillea petal silhouette
-    vec2 p = vec2(uv.x * 1.35, uv.y * 0.95);
-    float petal = smoothstep(0.46, 0.18, length(p));
-    col = mix(vec3(0.68, 0.16, 0.16), vec3(0.95, 0.38, 0.32), smoothstep(0.45, 0.0, r));
-    alpha = petal * vAlpha * 0.78;
+    alpha = (core + halo) * vAlpha * vTwinkle * 0.85;
   } else {
     // Fine champagne-ivory dust mote
-    float dotA = smoothstep(0.5, 0.1, r);
+    float dotA = smoothstep(0.5, 0.08, r);
     col = vec3(0.92, 0.86, 0.74);
-    alpha = dotA * vAlpha * vTwinkle * 0.42;
+    alpha = dotA * vAlpha * vTwinkle * 0.45;
   }
 
   outColor = vec4(col * alpha, alpha);
@@ -332,8 +312,8 @@ async function initScene3D() {
     const r3 = hash1(i * 11.13 + 8.9);
     const r4 = hash1(i * 13.71 + 0.5);
 
-    // Kind distribution: 52% gold embers, 14% crimson bougainvillea petals, 34% obsidian dust
-    const kind = r3 < 0.52 ? 0 : (r3 < 0.66 ? 1 : 2);
+    // Kind distribution: 58% fine gold embers, 42% champagne-ivory dust (no red blobs)
+    const kind = r3 < 0.58 ? 0 : 2;
     // Bias gold embers toward the right illuminated skyline & Supertree
     const x0 = kind === 0 ? -0.15 + r0 * 1.4 : (r0 * 2.5 - 1.25);
     const y0 = r1 * 2.1 - 1.05;
