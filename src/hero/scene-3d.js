@@ -118,9 +118,12 @@ void main() {
     }
   }
 
-  // Living Marina Bay water ripples + interactive cursor wake across the bay
+  // Living Marina Bay water ripples + interactive cursor wake across the bay (masked around the promenade figure)
+  vec2 figD = (uv - vec2(0.368, 0.825)) / vec2(0.036, 0.095);
+  float notFigure = smoothstep(0.65, 1.15, dot(figD, figD));
   float waterMask = smoothstep(0.66, 0.72, uv.y) * smoothstep(0.89, 0.83, uv.y)
-                  * smoothstep(0.06, 0.16, dot(probe, vec3(0.3, 0.59, 0.11)));
+                  * smoothstep(0.06, 0.16, dot(probe, vec3(0.3, 0.59, 0.11)))
+                  * notFigure;
   if (waterMask > 0.01 && uMotion > 0.5) {
     float t = uTime * 1.45;
     float w1 = sin(uv.y * 135.0 - t * 2.4 + uv.x * 24.0) * 0.0014;
