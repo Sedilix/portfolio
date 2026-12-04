@@ -46,7 +46,7 @@ float noise(vec2 p) {
   );
 }
 
-// Compute cover UV matching CSS: background-size: cover; background-position: right center;
+// Compute cover UV matching responsive focal framing: right-aligned on wide screens, balanced center-right on tall viewports
 vec2 heroToImgUV(vec2 heroPx) {
   vec2 rel = heroPx - uArtOff;
   float boxAsp = uArtRect.x / max(uArtRect.y, 1.0);
@@ -54,7 +54,9 @@ vec2 heroToImgUV(vec2 heroPx) {
   vec2 drawSize = boxAsp > imgAsp
     ? vec2(uArtRect.x, uArtRect.x / imgAsp)
     : vec2(uArtRect.y * imgAsp, uArtRect.y);
-  vec2 offset = vec2(uArtRect.x - drawSize.x, (uArtRect.y - drawSize.y) * 0.5);
+  // Keep both Benjamin (u≈0.37) and the Supertree/branch (u≈0.84) framed when viewport is taller than wide
+  float biasX = mix(0.56, 1.0, smoothstep(0.55, imgAsp, boxAsp));
+  vec2 offset = vec2((uArtRect.x - drawSize.x) * biasX, (uArtRect.y - drawSize.y) * 0.5);
   return (rel - offset) / drawSize;
 }
 
@@ -350,13 +352,14 @@ void main() {
     ? smoothstep(0.0, 0.045, fall) * smoothstep(0.97, 0.80, v)
     : 1.0;
 
-  // Match BG_FRAG cover UV -> hero px -> NDC (with matching foreground parallax)
+  // Match BG_FRAG cover UV -> hero px -> NDC (with matching foreground parallax & responsive focal bias)
   float boxAsp = uArtRect.x / max(uArtRect.y, 1.0);
   float imgAsp = uImgSize.x / max(uImgSize.y, 1.0);
   vec2 drawSize = boxAsp > imgAsp
     ? vec2(uArtRect.x, uArtRect.x / imgAsp)
     : vec2(uArtRect.y * imgAsp, uArtRect.y);
-  vec2 offset = vec2(uArtRect.x - drawSize.x, (uArtRect.y - drawSize.y) * 0.5);
+  float biasX = mix(0.56, 1.0, smoothstep(0.55, imgAsp, boxAsp));
+  vec2 offset = vec2((uArtRect.x - drawSize.x) * biasX, (uArtRect.y - drawSize.y) * 0.5);
 
   // Apply matching depth parallax offset (supertree/void foreground depth ~ 0.65)
   vec2 perspShift = vec2(uCam.x * 0.021, uCam.y * 0.014) * (0.65 - 0.28);
