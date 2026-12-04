@@ -23,6 +23,10 @@
     "Ministry of Defence of Singapore": { "url": "https://www.mindef.gov.sg" },
     "Republic Polytechnic": { "url": "https://www.rp.edu.sg" }
   },
+  "certifications": [
+    { "name": "SheBuilds — Mentor", "issuer": "SheBuilds", "url": "https://shebuilds.lovable.app", "logo": "logos/shebuilds.svg" },
+    { "name": "Claude 101", "issuer": "Anthropic" }
+  ],
   "extraRepos": [],
   "exclude": ["SafeSpot-SG", "Auvira-LandingPage", "portfolio", "DaveFartRocket", "ELID", "MMD", "CYbrdeck-Hackathon-Voting-System"]
 }

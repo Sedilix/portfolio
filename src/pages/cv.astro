@@ -44,6 +44,17 @@ const projects = site.projects.filter((p) => !p.archived && p.featured);
       ))}
     </section>
   )}
+  {(site.certifications?.length ?? 0) > 0 && (
+    <section>
+      <h2>Certifications</h2>
+      {site.certifications.map((c) => (
+        <div class="role">
+          <h3>{c.name}</h3>
+          {c.issuer && <p class="meta">{c.issuer}</p>}
+        </div>
+      ))}
+    </section>
+  )}
   {site.skills.length > 0 && (
     <section>
       <h2>Skills</h2>

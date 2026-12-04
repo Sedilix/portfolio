@@ -306,8 +306,8 @@ const favicon = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www
       </div>
     </section>
 
-    {(site.education.length > 0 || site.skills.length > 0) && (
-      <section class="section split reveal">
+    {(site.education.length > 0 || (site.certifications?.length ?? 0) > 0 || site.skills.length > 0) && (
+      <section class="section split-three reveal">
         {site.education.length > 0 && (
           <div>
             <div class="sec-head compact">
@@ -325,10 +325,30 @@ const favicon = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www
             ))}
           </div>
         )}
-        {site.skills.length > 0 && (
+        {(site.certifications?.length ?? 0) > 0 && (
           <div>
             <div class="sec-head compact">
               <span class="sec-num">05</span>
+              <div>
+                <p class="sec-kicker">CREDENTIALS</p>
+                <h2>Certifications</h2>
+              </div>
+            </div>
+            {site.certifications.map((cert) => (
+              <div class="cert-row">
+                {cert.logo && <img class="cert-logo" src={`${base}${cert.logo}`} alt="" />}
+                <div>
+                  <h3>{cert.url ? <a href={cert.url}>{cert.name}</a> : cert.name}</h3>
+                  {cert.issuer && <p>{cert.issuer}</p>}
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+        {site.skills.length > 0 && (
+          <div>
+            <div class="sec-head compact">
+              <span class="sec-num">06</span>
               <div>
                 <p class="sec-kicker">DISCIPLINES</p>
                 <h2>Skills</h2>
@@ -684,10 +704,16 @@ const favicon = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www
     .exp-head a:hover { color: var(--gold); border-color: var(--gold); }
     .exp-desc { margin: 10px 0 0; font-size: 15px; font-weight: 500; line-height: 1.65; color: var(--muted); max-width: 66ch; white-space: pre-line; }
 
-    .split { display: grid; grid-template-columns: 1fr 1fr; gap: 48px; }
+    .split-three { display: grid; grid-template-columns: repeat(3, 1fr); gap: 40px; }
     .edu-row { margin-bottom: 16px; }
     .edu-row h3 { margin: 0 0 4px; font-size: 16px; font-weight: 600; }
     .edu-row p { margin: 0; font-family: var(--mono); font-size: 12px; color: var(--muted); }
+    .cert-row { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; }
+    .cert-logo { width: 28px; height: 28px; object-fit: contain; flex: none; }
+    .cert-row h3 { margin: 0 0 3px; font-size: 16px; font-weight: 600; }
+    .cert-row h3 a { text-decoration: none; border-bottom: 1px solid rgba(214, 180, 121, 0.4); transition: color 0.2s, border-color 0.2s; }
+    .cert-row h3 a:hover { color: var(--gold); border-color: var(--gold); }
+    .cert-row p { margin: 0; font-family: var(--mono); font-size: 12px; color: var(--muted); }
     .skills { display: flex; flex-wrap: wrap; gap: 10px; }
     .skills span { padding: 8px 14px; border: 1px solid var(--line); border-radius: 6px; font-size: 14.5px; font-weight: 600; background: rgba(255,255,255,0.02); }
 
@@ -737,7 +763,7 @@ const favicon = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www
       .value { font-size: 12.5px; }
       .chips a { font-size: 9.5px; padding: 2px 6px; }
       .card-links { font-size: 11.5px; gap: 5px 10px; }
-      .venture-grid, .split { grid-template-columns: 1fr; }
+      .venture-grid, .split-three { grid-template-columns: 1fr; }
       .build-row { grid-template-columns: 1fr; gap: 12px; padding: 22px 0; margin: 0; }
       .build-links { flex-direction: row; align-items: center; }
       .exp-row { grid-template-columns: 1fr; gap: 8px; padding: 20px 0; margin: 0; }
