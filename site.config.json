@@ -24,10 +24,10 @@
       "url": "https://mambamvp.com",
       "logo": "logos/mamba.png",
       "cohorts": [
-        { "name": "Yggdrasi", "url": "https://yggdrasi.com", "logo": "logos/yggdrasi.svg", "cohort": "C1" },
         { "name": "Auvira", "url": "https://auvira.health", "logo": "logos/auvira.svg", "cohort": "C1" },
         { "name": "SharedOut", "url": "https://sharedout.com.sg", "logo": "logos/sharedout.png", "cohort": "C1" },
-        { "name": "Scripting Destiny", "url": "https://scriptingdestiny.com", "logo": "logos/scriptingdestiny.png", "cohort": "C1" },
+        { "name": "Yggdrasi", "url": "https://yggdrasi.com", "logo": "logos/yggdrasi.svg", "cohort": "C2" },
+        { "name": "Scripting Destiny", "url": "https://scriptingdestiny.com", "logo": "logos/scriptingdestiny.png", "cohort": "C2" },
         { "name": "Drape", "url": "https://drape.men", "logo": "logos/drape.svg", "cohort": "C3" }
       ]
     },
