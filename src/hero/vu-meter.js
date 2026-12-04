@@ -90,7 +90,7 @@ if (strip && btn && barsWrap && audioSrc) {
     playing = state;
     strip.classList.toggle('playing', state);
     btn.setAttribute('aria-pressed', String(state));
-    btn.setAttribute('aria-label', state ? 'Pause Underscore by Made With Monsters' : 'Play Underscore by Made With Monsters');
+    btn.setAttribute('aria-label', state ? 'Pause Living The Dream' : 'Play Living The Dream');
     if (state && !document.hidden) {
       if (!raf) raf = requestAnimationFrame(tick);
     } else {
