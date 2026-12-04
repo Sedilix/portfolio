@@ -117,9 +117,13 @@ const favicon = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www
               </p>
             </div>
 
-            <div class="serial-strip" aria-hidden="true">
+            <div class="serial-strip" data-audio={`${base}audio/underscore.mp3`}>
               <span>Singapore</span>
-              <span class="bars"></span>
+              <button type="button" class="vu-toggle" aria-label="Play Underscore by Made With Monsters" aria-pressed="false" title="Underscore — Made With Monsters">
+                <svg class="icon-play" viewBox="0 0 12 12" width="9" height="9" fill="currentColor" aria-hidden="true"><path d="M2.5 1.5v9l8-4.5z" /></svg>
+                <svg class="icon-pause" viewBox="0 0 12 12" width="9" height="9" fill="currentColor" aria-hidden="true"><path d="M2.5 1.5h2.5v9H2.5zm4.5 0h2.5v9H7z" /></svg>
+              </button>
+              <span class="vu-bars" role="button" tabindex="0" aria-label="Toggle audio level meter" title="Underscore — Made With Monsters"></span>
             </div>
 
             <nav class="card-links" aria-label="Profiles">
@@ -414,6 +418,7 @@ const favicon = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www
     import '../hero/scene-3d.js';
     import '../hero/badge.js';
     import '../hero/liquid-nav.js';
+    import '../hero/vu-meter.js';
 
     // Mouse-tracked warm antique-gold specular sheen on venture cards
     document.querySelectorAll('.glow-card').forEach((card) => {
@@ -666,13 +671,40 @@ const favicon = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www
     .chips a:hover { background: rgba(214, 180, 121, 0.2); border-color: var(--gold); }
 
     .serial-strip {
-      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
       margin: 14px 0 12px; padding-top: 10px; border-top: 1px solid rgba(214, 180, 121, 0.14);
       font-family: var(--mono); font-size: 8.5px; letter-spacing: 0.1em; color: #6e7382;
     }
-    .bars {
-      flex: 1; height: 9px; opacity: 0.35;
-      background: repeating-linear-gradient(90deg, var(--gold) 0 1.5px, transparent 1.5px 4px, var(--gold) 4px 5px, transparent 5px 8px);
+    .vu-toggle {
+      flex: none; width: 18px; height: 18px; padding: 0; border-radius: 50%;
+      display: grid; place-items: center; cursor: pointer;
+      color: var(--gold); background: rgba(214, 180, 121, 0.1);
+      border: 1px solid rgba(214, 180, 121, 0.28);
+      transition: background 0.2s, border-color 0.2s, color 0.2s;
+    }
+    .vu-toggle:hover { background: rgba(214, 180, 121, 0.22); border-color: var(--gold); }
+    .vu-toggle .icon-pause { display: none; }
+    .serial-strip.playing .vu-toggle .icon-play { display: none; }
+    .serial-strip.playing .vu-toggle .icon-pause { display: block; }
+    .vu-bars {
+      flex: 1; height: 11px; display: flex; align-items: center; gap: 2px; cursor: pointer;
+    }
+    .vu-bars :global(.led) {
+      flex: 1; height: 100%; border-radius: 1px;
+      background: rgba(214, 180, 121, 0.22);
+      transition: background 0.06s, box-shadow 0.06s;
+    }
+    .vu-bars :global(.led.green.on), .vu-bars :global(.led.green.peak) {
+      background: #22c55e;
+      box-shadow: 0 0 6px rgba(34, 197, 94, 0.65);
+    }
+    .vu-bars :global(.led.amber.on), .vu-bars :global(.led.amber.peak) {
+      background: #f59e0b;
+      box-shadow: 0 0 6px rgba(245, 158, 11, 0.7);
+    }
+    .vu-bars :global(.led.red.on), .vu-bars :global(.led.red.peak) {
+      background: #ef4444;
+      box-shadow: 0 0 8px rgba(239, 68, 68, 0.85);
     }
 
     .card-links { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; font-size: 12.5px; font-weight: 600; }
