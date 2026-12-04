@@ -61,6 +61,7 @@ const favicon = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www
       </div>
 
       <nav class="poster-nav" aria-label="Primary">
+        <canvas class="liquid-glass-canvas" aria-hidden="true"></canvas>
         <a href="#companies">Ventures</a>
         <a href="#builds">Builds</a>
         <a href="#experience">Experience</a>
@@ -379,6 +380,7 @@ const favicon = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www
 
   <script>
     import '../hero/badge.js';
+    import '../hero/liquid-nav.js';
 
     // Mouse-tracked warm antique-gold specular sheen on venture cards
     document.querySelectorAll('.glow-card').forEach((card) => {
@@ -494,16 +496,37 @@ const favicon = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www
     }
 
     .poster-nav {
-      display: flex; align-items: center; gap: 22px;
-      padding: 8px 18px; border-radius: 999px;
+      position: relative;
+      display: flex; align-items: center; gap: 24px;
+      padding: 11px 22px; border-radius: 999px;
       background: rgba(8, 11, 16, 0.72); border: 1px solid rgba(214, 180, 121, 0.28);
       backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
       box-shadow: 0 10px 30px rgba(0, 0, 0, 0.4);
-      font-size: 13.5px; font-weight: 600; color: rgba(242, 236, 224, 0.9);
+      font-size: 14px; font-weight: 600; color: rgba(246, 241, 232, 0.94);
     }
-    .poster-nav a { text-decoration: none; transition: color 0.2s; }
+    .poster-nav.liquid-live {
+      background: transparent;
+      border-color: transparent;
+      backdrop-filter: none;
+      -webkit-backdrop-filter: none;
+      box-shadow: none;
+    }
+    .liquid-glass-canvas {
+      position: absolute;
+      inset: -22px;
+      width: calc(100% + 44px);
+      height: calc(100% + 44px);
+      pointer-events: none;
+      z-index: 0;
+    }
+    .poster-nav a {
+      position: relative; z-index: 1;
+      text-decoration: none;
+      text-shadow: 0 1px 10px rgba(4, 6, 10, 0.85);
+      transition: color 0.2s, transform 0.14s ease-out;
+    }
     .poster-nav a:hover { color: var(--gold); }
-    .nav-cv { font-family: var(--mono); font-size: 11px; color: var(--gold) !important; }
+    .nav-cv { font-family: var(--mono); font-size: 11.5px; color: var(--gold) !important; }
 
     .poster-foot {
       position: absolute; left: 36px; right: 36px; bottom: 26px; z-index: 5;
