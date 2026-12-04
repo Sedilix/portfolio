@@ -1,13 +1,20 @@
 // Studio LED VU meter on the lanyard pass driven by real Web Audio API analysis.
-// Plays public/audio/underscore.mp3 ("Underscore" by Made With Monsters) at a tasteful background level.
-// LEDs transition green -> amber -> red with a decaying peak-hold LED when peaking.
+// Supports a multi-track playlist (Living The Dream, The Colors That I Paint Around You)
+// with auto-advance, next-track skip, green -> amber -> red LEDs, and peak-hold.
 const strip = document.querySelector('.serial-strip');
 const btn = strip?.querySelector('.vu-toggle');
+const nextBtn = strip?.querySelector('.vu-next');
 const barsWrap = strip?.querySelector('.vu-bars');
-const audioSrc = strip?.dataset.audio;
 
-if (strip && btn && barsWrap && audioSrc) {
-  const SEGMENTS = 28;
+let tracks = [];
+try {
+  tracks = JSON.parse(strip?.dataset.tracks || '[]');
+} catch {
+  tracks = [];
+}
+
+if (strip && btn && barsWrap && tracks.length > 0) {
+  const SEGMENTS = 26;
   const leds = [];
   for (let i = 0; i < SEGMENTS; i++) {
     const el = document.createElement('i');
@@ -17,13 +24,22 @@ if (strip && btn && barsWrap && audioSrc) {
     leds.push(el);
   }
 
-  const audio = new Audio(audioSrc);
-  audio.loop = true;
+  let trackIdx = 0;
+  const audio = new Audio(tracks[0].src);
   audio.volume = 0.35;
   audio.preload = 'metadata';
 
   let ctx = null, analyser = null, data = null;
   let playing = false, raf = 0, peakIdx = -1, peakHold = 0, smoothLevel = 0;
+
+  const syncTitles = () => {
+    const t = tracks[trackIdx];
+    const nextT = tracks[(trackIdx + 1) % tracks.length];
+    btn.title = t.title;
+    barsWrap.title = t.title;
+    btn.setAttribute('aria-label', playing ? `Pause ${t.title}` : `Play ${t.title}`);
+    if (nextBtn) nextBtn.title = `Next: ${nextT.title}`;
+  };
 
   const ensureAudioGraph = () => {
     if (ctx) return;
@@ -51,7 +67,6 @@ if (strip && btn && barsWrap && audioSrc) {
     if (!playing || document.hidden || !analyser || !data) return;
 
     analyser.getByteTimeDomainData(data);
-    // Compute RMS + transient peak for responsive studio VU ballistics
     let sumSq = 0, maxAmp = 0;
     for (let i = 0; i < data.length; i++) {
       const v = (data[i] - 128) / 128;
@@ -60,17 +75,16 @@ if (strip && btn && barsWrap && audioSrc) {
       if (a > maxAmp) maxAmp = a;
     }
     const rms = Math.sqrt(sumSq / data.length);
-    // Blend RMS and peak, scaled so hot choruses kiss the red peak LEDs
     const rawLevel = Math.min(1, rms * 2.6 + maxAmp * 0.42);
     smoothLevel = rawLevel > smoothLevel
-      ? smoothLevel + (rawLevel - smoothLevel) * 0.55   // fast attack
-      : smoothLevel + (rawLevel - smoothLevel) * 0.16;  // smooth release
+      ? smoothLevel + (rawLevel - smoothLevel) * 0.55
+      : smoothLevel + (rawLevel - smoothLevel) * 0.16;
     window.__audioEnergy = { level: smoothLevel, peak: maxAmp };
 
     const litCount = Math.round(smoothLevel * SEGMENTS);
     if (litCount >= peakIdx) {
       peakIdx = litCount - 1;
-      peakHold = 18; // hold peak LED briefly
+      peakHold = 18;
     } else if (peakHold > 0) {
       peakHold--;
     } else if (peakIdx >= 0) {
@@ -79,10 +93,8 @@ if (strip && btn && barsWrap && audioSrc) {
 
     const peakInt = Math.floor(peakIdx);
     for (let i = 0; i < SEGMENTS; i++) {
-      const on = i < litCount;
-      const isPeak = i === peakInt && peakInt >= 0;
-      leds[i].classList.toggle('on', on);
-      leds[i].classList.toggle('peak', isPeak);
+      leds[i].classList.toggle('on', i < litCount);
+      leds[i].classList.toggle('peak', i === peakInt && peakInt >= 0);
     }
 
     raf = requestAnimationFrame(tick);
@@ -92,12 +104,23 @@ if (strip && btn && barsWrap && audioSrc) {
     playing = state;
     strip.classList.toggle('playing', state);
     btn.setAttribute('aria-pressed', String(state));
-    btn.setAttribute('aria-label', state ? 'Pause Living The Dream' : 'Play Living The Dream');
+    syncTitles();
     if (state && !document.hidden) {
       if (!raf) raf = requestAnimationFrame(tick);
     } else {
       if (raf) { cancelAnimationFrame(raf); raf = 0; }
       clearLeds();
+    }
+  };
+
+  const playCurrent = async () => {
+    try {
+      ensureAudioGraph();
+      if (ctx?.state === 'suspended') await ctx.resume();
+      await audio.play();
+      setPlayingUI(true);
+    } catch {
+      setPlayingUI(false);
     }
   };
 
@@ -107,23 +130,30 @@ if (strip && btn && barsWrap && audioSrc) {
       setPlayingUI(false);
       return;
     }
-    try {
-      ensureAudioGraph();
-      if (ctx?.state === 'suspended') await ctx.resume();
-      await audio.play();
-      setPlayingUI(true);
-    } catch {
-      btn.title = 'Add public/audio/underscore.mp3 to enable playback';
-      setPlayingUI(false);
-    }
+    await playCurrent();
   };
 
-  // Prevent badge drag when clicking the audio meter / play button
+  const nextTrack = async () => {
+    trackIdx = (trackIdx + 1) % tracks.length;
+    audio.src = tracks[trackIdx].src;
+    syncTitles();
+    await playCurrent();
+  };
+
+  audio.addEventListener('ended', () => {
+    nextTrack();
+  });
+
   const stopDrag = (e) => e.stopPropagation();
   btn.addEventListener('pointerdown', stopDrag);
   barsWrap.addEventListener('pointerdown', stopDrag);
+  nextBtn?.addEventListener('pointerdown', stopDrag);
+
   btn.addEventListener('click', toggle);
   barsWrap.addEventListener('click', toggle);
+  nextBtn?.addEventListener('click', nextTrack);
+
+  syncTitles();
 
   document.addEventListener('visibilitychange', () => {
     if (!playing) return;

@@ -118,13 +118,22 @@ const favicon = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www
               </p>
             </div>
 
-            <div class="serial-strip" data-audio={`${base}audio/living-the-dream.mp3`}>
+            <div
+              class="serial-strip"
+              data-tracks={JSON.stringify([
+                { title: 'Living The Dream', src: `${base}audio/living-the-dream.mp3` },
+                { title: 'The Colors That I Paint Around You', src: `${base}audio/the-colors-that-i-paint-around-you.mp3` },
+              ])}
+            >
               <span>Singapore</span>
               <button type="button" class="vu-toggle" aria-label="Play Living The Dream" aria-pressed="false" title="Living The Dream">
                 <svg class="icon-play" viewBox="0 0 12 12" width="9" height="9" fill="currentColor" aria-hidden="true"><path d="M2.5 1.5v9l8-4.5z" /></svg>
                 <svg class="icon-pause" viewBox="0 0 12 12" width="9" height="9" fill="currentColor" aria-hidden="true"><path d="M2.5 1.5h2.5v9H2.5zm4.5 0h2.5v9H7z" /></svg>
               </button>
               <span class="vu-bars" role="button" tabindex="0" aria-label="Toggle audio level meter" title="Living The Dream"></span>
+              <button type="button" class="vu-next" aria-label="Next track" title="Next track">
+                <svg viewBox="0 0 12 12" width="9" height="9" fill="currentColor" aria-hidden="true"><path d="M1.5 2v8l5.5-4-5.5-4zm6 0v8h1.8V2H7.5z" /></svg>
+              </button>
             </div>
 
             <nav class="card-links" aria-label="Profiles">
@@ -650,14 +659,14 @@ const favicon = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www
       margin: 14px 0 12px; padding-top: 10px; border-top: 1px solid rgba(214, 180, 121, 0.14);
       font-family: var(--mono); font-size: 8.5px; letter-spacing: 0.1em; color: #6e7382;
     }
-    .vu-toggle {
+    .vu-toggle, .vu-next {
       flex: none; width: 18px; height: 18px; padding: 0; border-radius: 50%;
       display: grid; place-items: center; cursor: pointer;
       color: var(--gold); background: rgba(214, 180, 121, 0.1);
       border: 1px solid rgba(214, 180, 121, 0.28);
       transition: background 0.2s, border-color 0.2s, color 0.2s;
     }
-    .vu-toggle:hover { background: rgba(214, 180, 121, 0.22); border-color: var(--gold); }
+    .vu-toggle:hover, .vu-next:hover { background: rgba(214, 180, 121, 0.22); border-color: var(--gold); }
     .vu-toggle .icon-pause { display: none; }
     .serial-strip.playing .vu-toggle .icon-play { display: none; }
     .serial-strip.playing .vu-toggle .icon-pause { display: block; }
