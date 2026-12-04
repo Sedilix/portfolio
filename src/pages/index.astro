@@ -52,14 +52,6 @@ const favicon = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www
     <div class="print-grain" aria-hidden="true"></div>
 
     <header class="poster-top">
-      <div class="crest-lockup">
-        <div class="crest-box" aria-hidden="true">BL</div>
-        <div class="crest-text">
-          <h1 id="hero-name" class="crest-title">{site.name}</h1>
-          <p class="crest-sub">SINGAPORE · BUILDER &amp; FOUNDER</p>
-        </div>
-      </div>
-
       <nav class="poster-nav" aria-label="Primary">
         <canvas class="liquid-glass-canvas" aria-hidden="true"></canvas>
         <a href="#companies">Ventures</a>
@@ -103,10 +95,10 @@ const favicon = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www
       <div class="slab">
         <div class="sleeve">
           <article class="card">
-            <p class="card-name" aria-hidden="true">
+            <h1 id="hero-name" class="card-name">
               {site.name.split(' ')[0]}<br />
               <span>{site.name.split(' ').slice(1).join(' ')}</span>
-            </p>
+            </h1>
 
             {now && (
               <div class="field">
@@ -473,26 +465,7 @@ const favicon = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www
 
     .poster-top {
       position: absolute; top: 28px; left: 36px; right: 36px; z-index: 5;
-      display: flex; justify-content: space-between; align-items: flex-start; gap: 20px;
-    }
-    .crest-lockup { display: flex; align-items: center; gap: 14px; }
-    .crest-box {
-      width: 44px; height: 44px; flex: none; display: grid; place-items: center;
-      font-family: var(--display); font-size: 22px; font-weight: 400; letter-spacing: 0.05em;
-      color: #080b10;
-      background: linear-gradient(145deg, #ebd2a0, #b89151);
-      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.5);
-    }
-    .crest-title {
-      margin: 0; font-family: var(--display); font-weight: 400;
-      font-size: 1.65rem; letter-spacing: 0.1em; text-transform: uppercase;
-      color: var(--gold); line-height: 1;
-      text-shadow: 0 2px 16px rgba(8, 11, 16, 0.85);
-    }
-    .crest-sub {
-      margin: 5px 0 0; font-family: var(--mono); font-size: 10px;
-      letter-spacing: 0.16em; color: rgba(242, 236, 224, 0.68);
-      text-shadow: 0 1px 12px rgba(8, 11, 16, 0.9);
+      display: flex; justify-content: flex-end; align-items: flex-start; gap: 20px;
     }
 
     .poster-nav {
