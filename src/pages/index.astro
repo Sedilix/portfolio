@@ -1,6 +1,7 @@
 ---
 import site from '../data/site.json';
 import { base, span, monthYear } from '../lib.js';
+import BuildsCarousel from '../components/BuildsCarousel.astro';
 
 const current = site.projects.filter((p) => !p.archived);
 const past = site.projects.filter((p) => p.archived);
@@ -233,33 +234,7 @@ const favicon = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www
         </div>
       </div>
 
-      <div class="builds-list">
-        {current.map((p, i) => (
-          <article class="build-row reveal">
-            <div class="build-idx">{String(i + 1).padStart(2, '0')}</div>
-            <div class="build-id">
-              <div class="fc-logo small">
-                {p.logo ? <img src={`${base}${p.logo}`} alt="" /> : <span>{p.title[0]}</span>}
-              </div>
-              <div>
-                <h3>
-                  {page(p) || p.live || p.repo ? <a href={page(p) || p.live || p.repo}>{p.title}</a> : p.title}
-                </h3>
-                <p class="build-tagline">{p.tagline}</p>
-              </div>
-            </div>
-            <div class="build-desc">
-              {p.summaryHtml && <p class="fc-desc" set:html={p.summaryHtml} />}
-              {p.tags?.length > 0 && <div class="tags">{p.tags.map((t) => <span>{t}</span>)}</div>}
-            </div>
-            <div class="build-links">
-              {page(p) && <a href={page(p)}>Case study →</a>}
-              {p.live && <a href={p.live}>{host(p.live)} ↗</a>}
-              {p.repo && <a href={p.repo}>GitHub ↗</a>}
-            </div>
-          </article>
-        ))}
-      </div>
+      <BuildsCarousel projects={current} />
     </section>
 
     {past.length > 0 && (

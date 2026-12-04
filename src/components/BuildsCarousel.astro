@@ -1,0 +1,465 @@
+---
+import { base } from '../lib.js';
+
+const { projects = [] } = Astro.props;
+const host = (url) => { try { return new URL(url).hostname.replace(/^www\./, ''); } catch { return url; } };
+const page = (p) => p.bodyHtml && `${base}projects/${p.slug}.html`;
+
+const themes = {
+  'drape': { cls: 'theme-drape', label: 'WEATHER · SARTORIAL AI' },
+  'derma-cycle': { cls: 'theme-derma', label: 'CLINICAL · SKIN CYCLING' },
+  'muuse': { cls: 'theme-muuse', label: 'LOCAL · PRIVATE MEDIA' },
+  'safespot': { cls: 'theme-safespot', label: 'SINGAPORE · ACCESSIBILITY' },
+  'dave-fart-rocket': { cls: 'theme-dave', label: '3D VOXEL · 5-ACT SAGA' },
+};
+---
+<div class="builds-carousel" data-carousel>
+  <div class="carousel-controls">
+    <div class="carousel-tabs" role="tablist" aria-label="Select build">
+      {projects.map((p, i) => (
+        <button
+          type="button"
+          role="tab"
+          class:list={['c-tab', { active: i === 0 }]}
+          data-slide={i}
+          aria-selected={i === 0 ? 'true' : 'false'}
+        >
+          <span class="c-tab-num">{String(i + 1).padStart(2, '0')}</span>
+          <span class="c-tab-name">{p.title}</span>
+        </button>
+      ))}
+    </div>
+    <div class="carousel-arrows">
+      <button type="button" class="c-arrow" data-prev aria-label="Previous build">←</button>
+      <span class="c-counter" data-counter>01 / {String(projects.length).padStart(2, '0')}</span>
+      <button type="button" class="c-arrow" data-next aria-label="Next build">→</button>
+    </div>
+  </div>
+
+  <div class="carousel-viewport" data-viewport>
+    <div class="carousel-track" data-track>
+      {projects.map((p, i) => {
+        const theme = themes[p.slug] ?? { cls: 'theme-default', label: 'BUILD' };
+        const primaryHref = page(p) || p.live || p.repo;
+        return (
+          <article class:list={['b-slide', theme.cls, { active: i === 0 }]} data-index={i}>
+            <div class="slide-bg" aria-hidden="true"></div>
+            <div class="slide-grid">
+              <div class="slide-copy">
+                <div class="slide-eyebrow">
+                  <span class="slide-num">{String(i + 1).padStart(2, '0')}</span>
+                  <span class="slide-sep">/</span>
+                  <span>{theme.label}</span>
+                </div>
+
+                <div class="slide-title-row">
+                  {p.logo && <img class="slide-logo" src={`${base}${p.logo}`} alt="" />}
+                  <h3>
+                    {primaryHref ? <a href={primaryHref}>{p.title}</a> : p.title}
+                  </h3>
+                </div>
+
+                <p class="slide-tagline">{p.tagline}</p>
+                {p.summaryHtml && <p class="slide-summary" set:html={p.summaryHtml} />}
+
+                {p.tags?.length > 0 && (
+                  <div class="slide-tags">
+                    {p.tags.map((t) => <span>{t}</span>)}
+                  </div>
+                )}
+
+                <div class="slide-actions">
+                  {page(p) && <a class="s-btn primary" href={page(p)}>Read case study →</a>}
+                  {p.live && <a class:list={['s-btn', page(p) ? 'ghost' : 'primary']} href={p.live}>Visit {host(p.live)} ↗</a>}
+                  {p.repo && <a class="s-btn ghost" href={p.repo}>Source on GitHub ↗</a>}
+                </div>
+              </div>
+
+              <!-- Thematic visual stage tailored to each build -->
+              <div class="slide-stage" aria-hidden="true">
+                {p.slug === 'drape' && (
+                  <div class="stage-drape">
+                    <div class="st-top">
+                      <span>SINGAPORE · 31°C</span>
+                      <span class="st-pill lime">HUMIDITY 78%</span>
+                    </div>
+                    <div class="drape-cards">
+                      <div class="d-look"><span>01</span><strong>Linen Overshirt</strong><small>Breathable outdoor</small></div>
+                      <div class="d-look hi"><span>02</span><strong>Unstructured Knit</strong><small>22°C MRT / Office AC</small></div>
+                      <div class="d-look"><span>03</span><strong>Relaxed Pleat</strong><small>Evening transition</small></div>
+                    </div>
+                    <div class="st-foot"><span>AI TRY-ON READY</span><span>3 LOOKS GENERATED</span></div>
+                  </div>
+                )}
+
+                {p.slug === 'derma-cycle' && (
+                  <div class="stage-derma">
+                    <div class="st-top">
+                      <span>4-NIGHT SKIN CYCLE</span>
+                      <span class="st-pill mint">✓ NO CLASHES</span>
+                    </div>
+                    <div class="cycle-grid">
+                      <div class="cy-node"><b>N1</b><span>Exfoliate</span><small>BHA / AHA</small></div>
+                      <div class="cy-node active"><b>N2</b><span>Retinoid</span><small>0.05% Active</small></div>
+                      <div class="cy-node"><b>N3</b><span>Recover</span><small>Ceramides</small></div>
+                      <div class="cy-node"><b>N4</b><span>Reset</span><small>Barrier</small></div>
+                    </div>
+                    <div class="st-foot"><span>ON-DEVICE OCR SCAN</span><span>RULE-CHECKED CHEMISTRY</span></div>
+                  </div>
+                )}
+
+                {p.slug === 'muuse' && (
+                  <div class="stage-muuse">
+                    <div class="st-top">
+                      <span>LOCAL MEDIA VAULT</span>
+                      <span class="st-pill mono">100% PRIVATE</span>
+                    </div>
+                    <div class="muuse-screen">
+                      <div class="muuse-frame">
+                        <span class="play-ring">▶</span>
+                        <div class="muuse-meta">
+                          <strong>Visual Search · Local Index</strong>
+                          <small>Stream to any screen on LAN</small>
+                        </div>
+                      </div>
+                      <div class="muuse-scrub"><span></span></div>
+                    </div>
+                    <div class="st-foot"><span>ZERO CLOUD UPLOAD</span><span>INSTANT PLAYBACK</span></div>
+                  </div>
+                )}
+
+                {p.slug === 'safespot' && (
+                  <div class="stage-safespot">
+                    <div class="st-top">
+                      <span>VISUAL PICKUP ASSIST</span>
+                      <span class="st-pill red">SCDF 995 · 5s</span>
+                    </div>
+                    <div class="radar-box">
+                      <div class="radar-ring r1"></div>
+                      <div class="radar-ring r2"></div>
+                      <div class="radar-pin">●</div>
+                      <div class="pickup-note">
+                        <strong>Landmark Matched</strong>
+                        <span>Sheltered drop-off beside Blk 42B</span>
+                      </div>
+                    </div>
+                    <div class="st-foot"><span>VOICE GUIDED</span><span>HIGH CONTRAST UI</span></div>
+                  </div>
+                )}
+
+                {p.slug === 'dave-fart-rocket' && (
+                  <div class="stage-dave">
+                    <div class="st-top">
+                      <span>THE HUSHENING · 5 ACTS</span>
+                      <span class="st-pill amber">DAVE IS FINE</span>
+                    </div>
+                    <div class="dave-readout">
+                      <div class="d-stat"><span>FART #25</span><strong>×16.7M</strong></div>
+                      <div class="d-stat"><span>EARTH</span><strong>GONE</strong></div>
+                      <div class="d-stat"><span>WORLDS</span><strong>5 VOXEL</strong></div>
+                    </div>
+                    <div class="act-track">
+                      <span>Tuesday</span><i></i>
+                      <span>Whisper</span><i></i>
+                      <span>Nom</span><i></i>
+                      <span>Frostbite</span><i></i>
+                      <span>Bean Tree</span>
+                    </div>
+                    <div class="st-foot"><span>THREE.JS + WEB AUDIO</span><span>INVERTED FINALE RING</span></div>
+                  </div>
+                )}
+              </div>
+            </div>
+          </article>
+        );
+      })}
+    </div>
+  </div>
+</div>
+
+<script>
+  document.querySelectorAll('[data-carousel]').forEach((root) => {
+    const track = root.querySelector('[data-track]');
+    const slides = [...root.querySelectorAll('.b-slide')];
+    const tabs = [...root.querySelectorAll('[data-slide]')];
+    const prevBtn = root.querySelector('[data-prev]');
+    const nextBtn = root.querySelector('[data-next]');
+    const counter = root.querySelector('[data-counter]');
+    const viewport = root.querySelector('[data-viewport]');
+    if (!track || slides.length === 0) return;
+
+    let index = 0;
+    const total = slides.length;
+    const pad = (n) => String(n + 1).padStart(2, '0');
+
+    const go = (nextIdx) => {
+      index = ((nextIdx % total) + total) % total;
+      track.style.transform = `translate3d(-${index * 100}%, 0, 0)`;
+      slides.forEach((s, i) => s.classList.toggle('active', i === index));
+      tabs.forEach((t, i) => {
+        t.classList.toggle('active', i === index);
+        t.setAttribute('aria-selected', String(i === index));
+      });
+      if (counter) counter.textContent = `${pad(index)} / ${pad(total - 1)}`;
+    };
+
+    tabs.forEach((t) => t.addEventListener('click', () => go(Number(t.dataset.slide))));
+    prevBtn?.addEventListener('click', () => go(index - 1));
+    nextBtn?.addEventListener('click', () => go(index + 1));
+
+    // Keyboard navigation when focused inside carousel
+    root.addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowRight') { e.preventDefault(); go(index + 1); }
+      if (e.key === 'ArrowLeft') { e.preventDefault(); go(index - 1); }
+    });
+
+    // Touch / pointer swipe on viewport
+    let sx = 0, swiping = false;
+    viewport?.addEventListener('pointerdown', (e) => {
+      if (e.target.closest('a, button')) return;
+      sx = e.clientX; swiping = true;
+    });
+    addEventListener('pointerup', (e) => {
+      if (!swiping) return;
+      swiping = false;
+      const dx = e.clientX - sx;
+      if (Math.abs(dx) > 48) go(dx < 0 ? index + 1 : index - 1);
+    });
+  });
+</script>
+
+<style>
+  .builds-carousel { position: relative; }
+  .builds-carousel, .builds-carousel * { box-sizing: border-box; }
+
+  .carousel-controls {
+    display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap;
+    margin-bottom: 20px;
+  }
+  .carousel-tabs {
+    display: flex; flex-wrap: wrap; gap: 8px;
+  }
+  .c-tab {
+    display: inline-flex; align-items: center; gap: 8px;
+    padding: 7px 13px; border-radius: 999px; cursor: pointer;
+    font-family: var(--sans); font-size: 13.5px; font-weight: 600;
+    color: var(--muted); background: rgba(255, 255, 255, 0.03);
+    border: 1px solid var(--line);
+    transition: color 0.2s, background 0.2s, border-color 0.2s;
+  }
+  .c-tab:hover { color: var(--fg); border-color: rgba(214, 180, 121, 0.35); }
+  .c-tab.active {
+    color: #080b10; background: var(--gold); border-color: var(--gold);
+  }
+  .c-tab-num { font-family: var(--display); font-size: 12px; letter-spacing: 0.05em; opacity: 0.75; }
+
+  .carousel-arrows { display: flex; align-items: center; gap: 10px; }
+  .c-arrow {
+    width: 36px; height: 36px; border-radius: 50%; cursor: pointer;
+    display: grid; place-items: center; font-size: 16px;
+    color: var(--fg); background: rgba(255, 255, 255, 0.04);
+    border: 1px solid var(--line);
+    transition: background 0.2s, border-color 0.2s, color 0.2s;
+  }
+  .c-arrow:hover { color: var(--gold); border-color: var(--gold); background: rgba(214, 180, 121, 0.1); }
+  .c-counter { font-family: var(--mono); font-size: 11px; color: var(--muted); min-width: 54px; text-align: center; }
+
+  .carousel-viewport {
+    overflow: hidden; border-radius: 16px;
+    border: 1px solid var(--line);
+    touch-action: pan-y;
+  }
+  .carousel-track {
+    display: flex;
+    transition: transform 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+    will-change: transform;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .carousel-track { transition: none; }
+  }
+
+  .b-slide {
+    position: relative; flex: 0 0 100%; min-width: 100%;
+    padding: 40px 42px; overflow: hidden; isolation: isolate;
+    background: #0d1118;
+  }
+  .slide-bg { position: absolute; inset: 0; z-index: -1; pointer-events: none; }
+
+  .slide-grid {
+    display: grid; grid-template-columns: 1.15fr 0.95fr; gap: 40px; align-items: center;
+  }
+  .slide-eyebrow {
+    display: inline-flex; align-items: center; gap: 8px; margin-bottom: 18px;
+    font-family: var(--mono); font-size: 10.5px; letter-spacing: 0.15em; color: var(--slide-accent, var(--gold));
+  }
+  .slide-num { font-family: var(--display); font-size: 16px; letter-spacing: 0.06em; }
+  .slide-sep { opacity: 0.35; }
+
+  .slide-title-row { display: flex; align-items: center; gap: 16px; margin-bottom: 12px; }
+  .slide-logo { width: 52px; height: 52px; object-fit: contain; border-radius: 10px; flex: none; }
+  .b-slide h3 {
+    margin: 0; font-family: var(--serif); font-weight: 700;
+    font-size: clamp(1.9rem, 3.2vw, 2.7rem); line-height: 1.05; color: #f8f4ec;
+  }
+  .b-slide h3 a { color: inherit; text-decoration: none; transition: color 0.2s; }
+  .b-slide h3 a:hover { color: var(--slide-accent, var(--gold)); }
+  .slide-tagline { margin: 0 0 12px; font-size: 17px; font-weight: 600; color: #e6e2d8; line-height: 1.45; }
+  .slide-summary { margin: 0 0 18px; font-size: 15.5px; font-weight: 500; color: #a7aebf; line-height: 1.6; max-width: 52ch; }
+
+  .slide-tags { display: flex; flex-wrap: wrap; gap: 7px; margin-bottom: 24px; }
+  .slide-tags span {
+    font-family: var(--mono); font-size: 10px; letter-spacing: 0.06em;
+    padding: 4px 9px; border-radius: 5px; color: #cbd2e0;
+    background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(255, 255, 255, 0.12);
+  }
+  .slide-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+  .s-btn {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 10px 18px; border-radius: 7px; text-decoration: none;
+    font-family: var(--mono); font-size: 11.5px; font-weight: 500;
+    transition: transform 0.2s, background 0.2s, border-color 0.2s, color 0.2s;
+  }
+  .s-btn.primary { background: var(--slide-accent, var(--gold)); color: #080b10; }
+  .s-btn.primary:hover { transform: translateY(-1px); filter: brightness(1.08); }
+  .s-btn.ghost { background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.18); color: #f2ece0; }
+  .s-btn.ghost:hover { border-color: var(--slide-accent, var(--gold)); color: var(--slide-accent, var(--gold)); }
+
+  /* Shared thematic stage container */
+  .slide-stage > div {
+    border-radius: 14px; padding: 20px;
+    background: rgba(8, 11, 16, 0.62);
+    border: 1px solid rgba(255, 255, 255, 0.11);
+    box-shadow: 0 24px 50px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    backdrop-filter: blur(12px);
+  }
+  .st-top, .st-foot {
+    display: flex; justify-content: space-between; align-items: center; gap: 10px;
+    font-family: var(--mono); font-size: 9.5px; letter-spacing: 0.12em; color: rgba(255,255,255,0.58);
+  }
+  .st-top { margin-bottom: 16px; }
+  .st-foot { margin-top: 16px; padding-top: 12px; border-top: 1px solid rgba(255,255,255,0.08); }
+  .st-pill { padding: 3px 8px; border-radius: 999px; font-weight: 600; font-size: 9px; }
+  .st-pill.lime { background: rgba(185, 242, 39, 0.16); color: #c7f74c; border: 1px solid rgba(185, 242, 39, 0.35); }
+  .st-pill.mint { background: rgba(94, 234, 212, 0.15); color: #5eead4; border: 1px solid rgba(94, 234, 212, 0.35); }
+  .st-pill.mono { background: rgba(255, 255, 255, 0.1); color: #e4e4e7; border: 1px solid rgba(255, 255, 255, 0.22); }
+  .st-pill.red { background: rgba(239, 68, 68, 0.18); color: #f87171; border: 1px solid rgba(239, 68, 68, 0.4); }
+  .st-pill.amber { background: rgba(249, 115, 22, 0.18); color: #fb923c; border: 1px solid rgba(249, 115, 22, 0.4); }
+
+  /* 01: Drape — Tailored Pinstripe & Lime Weather */
+  .theme-drape { --slide-accent: #c7f74c; }
+  .theme-drape .slide-bg {
+    background:
+      radial-gradient(65% 85% at 88% 18%, rgba(185, 242, 39, 0.14), transparent 65%),
+      repeating-linear-gradient(90deg, rgba(255,255,255,0.025) 0 1px, transparent 1px 28px),
+      linear-gradient(145deg, #101514, #090c10);
+  }
+  .drape-cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+  .d-look {
+    padding: 14px 12px; border-radius: 10px; display: flex; flex-direction: column; gap: 4px;
+    background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.08);
+  }
+  .d-look.hi { background: rgba(185, 242, 39, 0.08); border-color: rgba(185, 242, 39, 0.32); }
+  .d-look span { font-family: var(--mono); font-size: 9px; color: #c7f74c; }
+  .d-look strong { font-size: 13.5px; color: #f5f7f2; }
+  .d-look small { font-size: 11px; color: #959fa0; }
+
+  /* 02: DermaCycle — Clinical Apothecary Mint */
+  .theme-derma { --slide-accent: #5eead4; }
+  .theme-derma .slide-bg {
+    background:
+      radial-gradient(60% 80% at 85% 25%, rgba(45, 212, 191, 0.16), transparent 65%),
+      radial-gradient(45% 60% at 15% 90%, rgba(56, 189, 248, 0.08), transparent 65%),
+      linear-gradient(145deg, #0a1618, #080c12);
+  }
+  .cycle-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+  .cy-node {
+    padding: 12px 8px; border-radius: 10px; text-align: center;
+    display: flex; flex-direction: column; gap: 3px;
+    background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.08);
+  }
+  .cy-node.active { background: rgba(94, 234, 212, 0.12); border-color: rgba(94, 234, 212, 0.45); }
+  .cy-node b { font-family: var(--display); font-size: 16px; color: #5eead4; font-weight: 400; }
+  .cy-node span { font-size: 13px; font-weight: 600; color: #eefdfa; }
+  .cy-node small { font-family: var(--mono); font-size: 9px; color: #8da6a3; }
+
+  /* 03: muuse — Private Cinema Vault */
+  .theme-muuse { --slide-accent: #e4e4e7; }
+  .theme-muuse .slide-bg {
+    background:
+      radial-gradient(65% 85% at 82% 20%, rgba(167, 139, 250, 0.14), transparent 62%),
+      linear-gradient(145deg, #13111c, #08090e);
+  }
+  .muuse-screen { display: flex; flex-direction: column; gap: 12px; }
+  .muuse-frame {
+    padding: 22px 18px; border-radius: 10px; display: flex; align-items: center; gap: 16px;
+    background: linear-gradient(135deg, rgba(255,255,255,0.06), rgba(167,139,250,0.08));
+    border: 1px solid rgba(255,255,255,0.12);
+  }
+  .play-ring {
+    width: 40px; height: 40px; border-radius: 50%; flex: none;
+    display: grid; place-items: center; font-size: 14px; color: #080b10; background: #f4f4f5;
+  }
+  .muuse-meta { display: flex; flex-direction: column; gap: 2px; }
+  .muuse-meta strong { font-size: 15px; color: #fff; }
+  .muuse-meta small { font-family: var(--mono); font-size: 10px; color: #a1a1aa; }
+  .muuse-scrub { height: 5px; border-radius: 999px; background: rgba(255,255,255,0.1); overflow: hidden; }
+  .muuse-scrub span { display: block; width: 64%; height: 100%; background: linear-gradient(90deg, #a78bfa, #f4f4f5); }
+
+  /* 04: SafeSpot.SG — Civic Emerald Map & Emergency Radar */
+  .theme-safespot { --slide-accent: #34d399; }
+  .theme-safespot .slide-bg {
+    background:
+      radial-gradient(60% 80% at 85% 30%, rgba(16, 185, 129, 0.16), transparent 65%),
+      linear-gradient(to right, rgba(52, 211, 153, 0.04) 1px, transparent 1px),
+      linear-gradient(to bottom, rgba(52, 211, 153, 0.04) 1px, transparent 1px),
+      linear-gradient(145deg, #081713, #080b10);
+    background-size: 100% 100%, 36px 36px, 36px 36px, 100% 100%;
+  }
+  .radar-box {
+    position: relative; min-height: 112px; border-radius: 10px; padding: 16px;
+    display: flex; align-items: center; gap: 16px; overflow: hidden;
+    background: rgba(16, 185, 129, 0.06); border: 1px solid rgba(52, 211, 153, 0.25);
+  }
+  .radar-ring {
+    position: absolute; left: 34px; top: 50%; transform: translate(-50%, -50%);
+    border-radius: 50%; border: 1px solid rgba(52, 211, 153, 0.35);
+  }
+  .radar-ring.r1 { width: 42px; height: 42px; }
+  .radar-ring.r2 { width: 80px; height: 80px; opacity: 0.45; }
+  .radar-pin {
+    position: relative; z-index: 1; width: 36px; text-align: center;
+    font-size: 16px; color: #34d399; text-shadow: 0 0 14px rgba(52, 211, 153, 0.9);
+  }
+  .pickup-note { position: relative; z-index: 1; display: flex; flex-direction: column; gap: 3px; }
+  .pickup-note strong { font-size: 15px; color: #ecfdf5; }
+  .pickup-note span { font-family: var(--mono); font-size: 10.5px; color: #86efac; }
+
+  /* 05: Dave Fart Rocket — Cosmic Voxel Arcade */
+  .theme-dave { --slide-accent: #fb923c; }
+  .theme-dave .slide-bg {
+    background:
+      radial-gradient(55% 80% at 86% 24%, rgba(249, 115, 22, 0.2), transparent 62%),
+      radial-gradient(45% 65% at 25% 85%, rgba(99, 102, 241, 0.14), transparent 65%),
+      linear-gradient(145deg, #150e1c, #080912);
+  }
+  .dave-readout { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 14px; }
+  .d-stat {
+    padding: 10px; border-radius: 8px; background: rgba(255,255,255,0.035);
+    border: 1px solid rgba(251, 146, 60, 0.2); display: flex; flex-direction: column; gap: 2px;
+  }
+  .d-stat span { font-family: var(--mono); font-size: 8.5px; color: #9ca3af; }
+  .d-stat strong { font-family: var(--display); font-size: 19px; letter-spacing: 0.04em; color: #fdba74; font-weight: 400; }
+  .act-track {
+    display: flex; align-items: center; justify-content: space-between; gap: 4px;
+    font-family: var(--mono); font-size: 9px; color: #d6d3d1;
+  }
+  .act-track i { flex: 1; height: 1px; background: rgba(251, 146, 60, 0.35); }
+
+  @media (max-width: 960px) {
+    .b-slide { padding: 26px 20px; }
+    .slide-grid { grid-template-columns: 1fr; gap: 24px; }
+    .drape-cards { grid-template-columns: 1fr; }
+    .cycle-grid { grid-template-columns: repeat(2, 1fr); }
+    .c-tab-name { display: none; }
+  }
+</style>
