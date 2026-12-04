@@ -1,46 +1,180 @@
 ---
-import '@fontsource-variable/fraunces/opsz.css';
-import '@fontsource/figtree/latin-400.css';
-import '@fontsource/figtree/latin-600.css';
-import '@fontsource/figtree/latin-700.css';
-import '../../world.css';
-import Base from '../../layouts/Base.astro';
-import ProjectMeta from '../../components/ProjectMeta.astro';
 import site from '../../data/site.json';
-import { base, seals, icon, tornTop } from '../../lib.js';
+import { base, seals, monthYear } from '../../lib.js';
 
-// Pages exist for entries with a write-up (a portfolio.md, or a body in content/).
 export function getStaticPaths() {
   const pages = site.projects.filter((p) => p.bodyHtml);
   return pages.map((p, i) => ({ params: { slug: p.slug }, props: { project: p, next: pages[(i + 1) % pages.length] } }));
 }
 
 const { project: p, next } = Astro.props;
-const host = (url) => new URL(url).hostname.replace(/^www\./, '');
+const host = (url) => { try { return new URL(url).hostname.replace(/^www\./, ''); } catch { return url; } };
 ---
-<Base title={`${p.title} · ${site.name}`} cls="world project-page">
-  <header slot="hero" class="project-hero">
-    <div class="beam" aria-hidden="true"></div>
-    <p class="crumbs"><a href={base}>← {site.name}</a></p>
-    <div class="inner">
-      {p.logo && <img class="logo" src={`${base}${p.logo}`} alt="" height="56" />}
-      <p class="kicker">Build</p>
-      <h1>{p.title}</h1>
-      <p class="tagline">{p.tagline}</p>
-      <ProjectMeta project={p} />
-      <p class="actions">
-        {p.live && <a class="cartouche" href={p.live}>Visit {host(p.live)}</a>}
-        {p.repo && <a class="cartouche" href={p.repo}>Source on GitHub</a>}
-      </p>
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>{p.title} · {site.name}</title>
+  <meta name="description" content={p.tagline} />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Rajdhani:wght@400;500;600;700&family=Arya:wght@400;700&family=Anton&display=swap" rel="stylesheet" />
+</head>
+<body class="project-page">
+  <header class="project-hero">
+    <div class="wrap">
+      <div class="top-bar">
+        <a href={base} class="back-link">← {site.name}</a>
+        <a href={`${base}cv.pdf`} class="cv-link">CV ↗</a>
+      </div>
+
+      <div class="hero-main">
+        <div class="hero-left">
+          {p.logo && (
+            <div class="logo-box">
+              <img src={`${base}${p.logo}`} alt="" />
+            </div>
+          )}
+          <p class="kicker">BUILD CASE STUDY</p>
+          <h1>{p.title}</h1>
+          <p class="tagline">{p.tagline}</p>
+
+          {p.tags?.length > 0 && (
+            <div class="tags">{p.tags.map((t) => <span>{t}</span>)}</div>
+          )}
+
+          {(p.live || p.repo) && (
+            <div class="actions">
+              {p.live && <a class="btn-gold" href={p.live}>Visit {host(p.live)} ↗</a>}
+              {p.repo && <a class="btn-ghost" href={p.repo}>Source on GitHub ↗</a>}
+            </div>
+          )}
+        </div>
+
+        {seals[p.status] && (
+          <img class="seal" src={seals[p.status]} alt={`Status: ${p.status}`} width="52" height="52" />
+        )}
+      </div>
     </div>
-    {seals[p.status] && <img class="seal" src={seals[p.status]} alt={`Status: ${p.status}`} width="64" height="64" />}
   </header>
-  <div class="sheet-wrap">
-    <article class="sheet prose" style={`clip-path: ${tornTop(p.slug.length)}`} set:html={p.bodyHtml} />
-  </div>
-  {next && next.slug !== p.slug && (
-    <p class="next-project">
-      <a href={`${base}projects/${next.slug}.html`}><span class="kicker">Next build</span>{next.title}<span class="kamon" set:html={icon('next')} /></a>
-    </p>
-  )}
-</Base>
+
+  <main class="wrap">
+    <article class="prose-sheet" set:html={p.bodyHtml} />
+
+    {next && next.slug !== p.slug && (
+      <div class="next-wrap">
+        <p class="kicker">NEXT BUILD</p>
+        <a href={`${base}projects/${next.slug}.html`} class="next-link">{next.title} <span>→</span></a>
+      </div>
+    )}
+  </main>
+
+  <footer class="footer">
+    <div class="wrap footer-inner">
+      <span>{site.name} · Singapore</span>
+      <span>Built from GitHub + LinkedIn · Updated {monthYear(Date.now())}</span>
+    </div>
+  </footer>
+
+  <style>
+    :root {
+      --bg: #080b10;
+      --surface: #0e121a;
+      --fg: #f2ece0;
+      --muted: #989dab;
+      --gold: #d6b479;
+      --line: rgba(242, 236, 224, 0.11);
+      --serif: 'Arya', sans-serif;
+      --display: 'Anton', sans-serif;
+      --sans: 'Rajdhani', sans-serif;
+      --mono: 'Inter', sans-serif;
+    }
+    * { box-sizing: border-box; }
+    html { background: var(--bg); color: var(--fg); }
+    body.project-page {
+      margin: 0; font-family: var(--sans); background: var(--bg); color: var(--fg);
+      -webkit-font-smoothing: antialiased;
+    }
+    a { color: inherit; }
+    .wrap { max-width: 860px; margin: 0 auto; padding: 0 28px; }
+
+    .project-hero {
+      padding: 32px 0 64px;
+      border-bottom: 1px solid var(--line);
+      background: radial-gradient(90% 100% at 85% 0%, rgba(214, 180, 121, 0.08), transparent 70%);
+    }
+    .top-bar {
+      display: flex; justify-content: space-between; align-items: center;
+      margin-bottom: 56px; font-family: var(--mono); font-size: 12px;
+    }
+    .back-link { text-decoration: none; color: var(--muted); transition: color 0.2s; }
+    .back-link:hover { color: var(--gold); }
+    .cv-link {
+      text-decoration: none; color: var(--gold);
+      padding: 6px 12px; border-radius: 999px;
+      border: 1px solid rgba(214, 180, 121, 0.3);
+    }
+
+    .hero-main { display: flex; justify-content: space-between; align-items: flex-start; gap: 24px; }
+    .logo-box {
+      width: 56px; height: 56px; border-radius: 12px; padding: 9px; margin-bottom: 20px;
+      display: grid; place-items: center; background: rgba(255,255,255,0.05); border: 1px solid var(--line);
+    }
+    .logo-box img { max-width: 100%; max-height: 100%; object-fit: contain; }
+    .kicker { margin: 0 0 10px; font-family: var(--mono); font-size: 10.5px; letter-spacing: 0.16em; color: var(--gold); }
+    h1 {
+      margin: 0 0 14px; font-family: var(--serif); font-weight: 700;
+      font-size: clamp(2.4rem, 6vw, 4.2rem); line-height: 1.02; color: #f8f2e4;
+    }
+    .tagline { margin: 0; font-size: 1.25rem; font-weight: 500; line-height: 1.5; color: #d6d0c4; max-width: 52ch; }
+    .tags { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 22px; }
+    .tags span {
+      font-family: var(--mono); font-size: 10.5px; color: var(--muted);
+      padding: 4px 10px; border: 1px solid var(--line); border-radius: 5px;
+    }
+    .actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 28px; }
+    .btn-gold, .btn-ghost {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 10px 18px; border-radius: 6px; text-decoration: none;
+      font-family: var(--mono); font-size: 12px; font-weight: 500;
+    }
+    .btn-gold { background: var(--gold); color: #080b10; }
+    .btn-ghost { border: 1px solid rgba(214, 180, 121, 0.35); color: var(--fg); }
+    .btn-ghost:hover { border-color: var(--gold); color: var(--gold); }
+    .seal { opacity: 0.9; flex: none; }
+
+    .prose-sheet {
+      margin-top: 56px; padding: 40px; border-radius: 12px;
+      background: linear-gradient(180deg, rgba(214, 180, 121, 0.035), rgba(14, 18, 26, 0.9));
+      border: 1px solid var(--line);
+    }
+    .prose-sheet :global(h2) {
+      margin: 2.2rem 0 0.8rem; font-family: var(--serif); font-weight: 700;
+      font-size: 1.6rem; color: var(--gold);
+    }
+    .prose-sheet :global(h2:first-child) { margin-top: 0; }
+    .prose-sheet :global(p), .prose-sheet :global(li) {
+      font-size: 1.08rem; font-weight: 500; line-height: 1.7; color: #dcd6ca;
+    }
+    .prose-sheet :global(ul) { padding-left: 1.25rem; }
+    .prose-sheet :global(li::marker) { color: var(--gold); }
+    .prose-sheet :global(a) { color: var(--gold); }
+
+    .next-wrap { margin: 64px 0 0; padding-top: 32px; border-top: 1px solid var(--line); }
+    .next-link {
+      display: inline-flex; align-items: center; gap: 12px; text-decoration: none;
+      font-family: var(--serif); font-weight: 700; font-size: clamp(1.8rem, 3.5vw, 2.5rem);
+      color: var(--fg); transition: color 0.2s;
+    }
+    .next-link:hover { color: var(--gold); }
+
+    .footer { margin-top: 84px; border-top: 1px solid var(--line); padding: 28px 0; }
+    .footer-inner { display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; font-family: var(--mono); font-size: 11px; color: var(--muted); }
+
+    @media (max-width: 640px) {
+      .prose-sheet { padding: 26px 20px; }
+    }
+  </style>
+</body>
+</html>
