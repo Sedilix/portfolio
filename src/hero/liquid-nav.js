@@ -78,24 +78,23 @@ float pillSDF(vec2 cssPos) {
   if (uHover > 0.001) {
     vec2 c = uCursor - center;
     float distC = length(p - c);
-    // Smooth cursor pressure indent on the boundary when approaching edges
-    float edgeProx = exp(-pow(max(d, -10.0) / 14.0, 2.0));
-    float indent = exp(-distC * distC / (28.0 * 28.0)) * 7.5 * uHover;
-    // Slight volume-conserving liquid bulge flanking the indent
-    float bulge = exp(-pow((distC - 34.0) / 22.0, 2.0)) * 2.6 * uHover * edgeProx;
+    // Smooth wide-radius cursor pressure indent + gentle volume-conserving liquid bulge
+    float edgeProx = exp(-pow(max(d, -12.0) / 18.0, 2.0));
+    float indent = exp(-distC * distC / (38.0 * 38.0)) * 6.2 * uHover;
+    float bulge = exp(-pow((distC - 46.0) / 28.0, 2.0)) * 2.1 * uHover * edgeProx;
     d += indent - bulge;
 
-    // Velocity-stretched fluid drag
-    float velMag = min(length(uVel), 18.0);
-    d -= exp(-distC * distC / (38.0 * 38.0)) * velMag * 0.09 * uHover;
+    // Gentle velocity-stretched fluid conform
+    float velMag = min(length(uVel), 16.0);
+    d -= exp(-distC * distC / (46.0 * 46.0)) * velMag * 0.07 * uHover;
   }
 
-  // Wake ripples from cursor trail
+  // Soft long-wavelength wake ripples from cursor trail (no jagged high-frequency edge noise)
   for (int i = 0; i < 6; i++) {
     vec3 tr = uTrail[i];
     if (tr.z > 0.01) {
       float td = length(cssPos - tr.xy);
-      d += sin(td * 0.28 - uTime * 7.0) * exp(-td * 0.045) * tr.z * 1.1;
+      d += sin(td * 0.14 - uTime * 5.2) * exp(-td * 0.038) * tr.z * 0.65;
     }
   }
   return d;
@@ -143,7 +142,8 @@ void main() {
   float shadowD = pillSDF(cssPos - vec2(0.0, 5.0));
   float shadowA = smoothstep(14.0, -4.0, shadowD) * 0.42;
 
-  float aa = 1.25;
+  // Gradient-normalized screen-space AA: stays subpixel-smooth even under steep deformation
+  float aa = max(fwidth(d), 0.75) * 1.35;
   float mask = smoothstep(aa, -aa, d);
 
   if (mask < 0.001 && shadowA < 0.001) {
@@ -154,13 +154,14 @@ void main() {
   vec4 result = vec4(0.0, 0.0, 0.0, shadowA);
 
   if (mask > 0.001) {
-    // Finite-difference surface gradient for true 3D refraction normals
-    float eps = 1.0;
-    float hC = surfaceHeight(cssPos, d);
-    float hX = surfaceHeight(cssPos + vec2(eps, 0.0), pillSDF(cssPos + vec2(eps, 0.0)));
-    float hY = surfaceHeight(cssPos + vec2(0.0, eps), pillSDF(cssPos + vec2(0.0, eps)));
-    vec2 grad = vec2(hX - hC, hY - hC) / eps;
-    vec3 N = normalize(vec3(-grad * 0.72, 1.0));
+    // Symmetric central-difference gradient for silky, artifact-free 3D normals
+    float eps = 0.65;
+    float hXm = surfaceHeight(cssPos - vec2(eps, 0.0), pillSDF(cssPos - vec2(eps, 0.0)));
+    float hXp = surfaceHeight(cssPos + vec2(eps, 0.0), pillSDF(cssPos + vec2(eps, 0.0)));
+    float hYm = surfaceHeight(cssPos - vec2(0.0, eps), pillSDF(cssPos - vec2(0.0, eps)));
+    float hYp = surfaceHeight(cssPos + vec2(0.0, eps), pillSDF(cssPos + vec2(0.0, eps)));
+    vec2 grad = vec2(hXp - hXm, hYp - hYm) / (2.0 * eps);
+    vec3 N = normalize(vec3(-grad * 0.68, 1.0));
     vec3 V = vec3(0.0, 0.0, 1.0);
 
     // Clean optical refraction of the real hero poster behind the navbar (no neon rainbow fringe)
@@ -269,7 +270,7 @@ async function initLiquidNav() {
     navTop = nr.top;
     bgRect = ar;
 
-    const dpr = Math.min(devicePixelRatio, 2);
+    const dpr = Math.min((devicePixelRatio || 1) * 1.5, 3);
     const cw = Math.round((navW + PAD * 2) * dpr);
     const ch = Math.round((navH + PAD * 2) * dpr);
     if (canvas.width !== cw || canvas.height !== ch) {
