@@ -72,10 +72,12 @@ function start() {
     badge.style.setProperty('--glare-y', `${gy.toFixed(1)}%`);
     badge.style.setProperty('--glare-ang', `${gAng.toFixed(1)}deg`);
     badge.style.setProperty('--glare-op', gOp.toFixed(3));
+    const { ux, uy } = frame();
+    const endX = T.x + ux * 5, endY = T.y + uy * 5;
     ropes.forEach((r, i) => {
       let d = `M${r[0].x} ${r[0].y}`;
       for (let j = 1; j < r.length - 1; j++) d += `Q${r[j].x} ${r[j].y} ${(r[j].x + r[j + 1].x) / 2} ${(r[j].y + r[j + 1].y) / 2}`;
-      d += `L${T.x} ${T.y}`;
+      d += `L${endX} ${endY}`;
       strands[i].forEach((p) => p.setAttribute('d', d));
     });
   }
