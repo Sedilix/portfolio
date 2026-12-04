@@ -618,18 +618,25 @@ const favicon = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www
     }
     .sleeve::after {
       content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
-      opacity: var(--glare-op, 0.72);
+      opacity: var(--glare-op, 0.68);
+      mix-blend-mode: screen;
       background:
+        url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='1.6' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23g)' opacity='.045'/%3E%3C/svg%3E"),
         linear-gradient(
           var(--glare-ang, 118deg),
-          transparent 22%,
-          rgba(255, 246, 222, 0.06) 34%,
-          rgba(255, 246, 222, 0.28) 45%,
-          rgba(255, 255, 255, 0.42) 48.5%,
-          rgba(214, 180, 121, 0.14) 53%,
-          transparent 64%
+          transparent 10%,
+          rgba(255, 246, 224, 0.015) 22%,
+          rgba(255, 246, 224, 0.045) 31%,
+          rgba(255, 246, 224, 0.09) 39%,
+          rgba(255, 248, 232, 0.13) 46%,
+          rgba(255, 248, 232, 0.145) 50%,
+          rgba(255, 246, 224, 0.125) 54%,
+          rgba(214, 180, 121, 0.08) 61%,
+          rgba(214, 180, 121, 0.035) 69%,
+          rgba(214, 180, 121, 0.01) 78%,
+          transparent 88%
         ) var(--glare-x, 50%) var(--glare-y, 50%) / 280% 280%,
-        radial-gradient(circle at var(--glare-x, 50%) var(--glare-y, 35%), rgba(255, 244, 216, 0.14), transparent 58%);
+        radial-gradient(ellipse 75% 60% at var(--glare-x, 50%) var(--glare-y, 35%), rgba(255, 244, 216, 0.1), transparent 72%);
     }
 
     .badge .card {
