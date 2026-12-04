@@ -163,45 +163,41 @@ void main() {
     vec3 N = normalize(vec3(-grad * 0.72, 1.0));
     vec3 V = vec3(0.0, 0.0, 1.0);
 
-    // Chromatic RGB refraction of the real hero poster behind the navbar
+    // Clean optical refraction of the real hero poster behind the navbar (no neon rainbow fringe)
     vec2 vpPos = uNavOrigin + cssPos;
-    vec2 refr = -N.xy * 26.0;
-    vec3 bgR = sampleHeroBg(vpPos + refr * 1.14);
-    vec3 bgG = sampleHeroBg(vpPos + refr * 1.00);
-    vec3 bgB = sampleHeroBg(vpPos + refr * 0.86);
+    vec2 refr = -N.xy * 24.0;
+    vec3 bgR = sampleHeroBg(vpPos + refr * 1.015);
+    vec3 bgG = sampleHeroBg(vpPos + refr * 1.000);
+    vec3 bgB = sampleHeroBg(vpPos + refr * 0.985);
     vec3 refrCol = vec3(bgR.r, bgG.g, bgB.b);
 
     // Fresnel & thickness
-    float fresnel = pow(1.0 - clamp(dot(N, V), 0.0, 1.0), 2.6);
-    float rimBand = smoothstep(-10.0, -0.5, d);
+    float fresnel = pow(1.0 - clamp(dot(N, V), 0.0, 1.0), 2.5);
+    float rimBand = smoothstep(-9.0, -0.5, d);
 
-    // Prismatic chromatic dispersion along curved meniscus & cursor dimple rim
-    float dispAmt = clamp(length(grad) * 0.42 + fresnel * 0.85, 0.0, 1.0);
-    vec3 spectrum = 0.5 + 0.5 * cos(6.28318 * (N.x * 0.9 + N.y * 0.7 + uTime * 0.08 + vec3(0.0, 0.33, 0.67)));
-
-    // Dual studio softbox specular reflections (matching the crisp white caustics in ref)
+    // Dual studio softbox specular reflections
     vec3 L1 = normalize(vec3(-0.45, -0.65, 0.72));
     vec3 L2 = normalize(vec3(0.65, 0.45, 0.62));
     vec3 H1 = normalize(L1 + V);
     vec3 H2 = normalize(L2 + V);
-    float spec1 = pow(max(dot(N, H1), 0.0), 54.0) * 0.78;
-    float spec2 = pow(max(dot(N, H2), 0.0), 32.0) * 0.42;
+    float spec1 = pow(max(dot(N, H1), 0.0), 56.0) * 0.72;
+    float spec2 = pow(max(dot(N, H2), 0.0), 34.0) * 0.36;
 
     // Cursor-local specular glint wrapping around the indentation rim
     float cursorSpec = 0.0;
     if (uHover > 0.001) {
       vec2 toC = cssPos - uCursor;
       float dc = length(toC);
-      cursorSpec = exp(-pow((dc - 20.0) / 10.0, 2.0)) * fresnel * 0.85 * uHover;
+      cursorSpec = exp(-pow((dc - 20.0) / 10.0, 2.0)) * fresnel * 0.8 * uHover;
     }
 
-    // Smoked obsidian-glass body tint (keeps nav links crisp over bright cream sky)
-    vec3 glass = mix(refrCol, vec3(0.04, 0.055, 0.085), 0.52 - fresnel * 0.28);
-    // Warm antique-gold + prismatic dispersion in the thick curved rim
-    glass += spectrum * dispAmt * (0.28 + rimBand * 0.35);
-    glass += vec3(0.98, 0.94, 0.86) * (spec1 + spec2 + cursorSpec);
-    // Crisp bright liquid-glass specular hairline edge
-    glass += mix(vec3(0.96, 0.92, 0.84), spectrum, 0.38) * rimBand * (0.36 + fresnel * 0.55);
+    // Smoked obsidian-glass body tint + warm champagne-gold crystal meniscus rim
+    vec3 glass = mix(refrCol, vec3(0.04, 0.055, 0.085), 0.56 - fresnel * 0.28);
+    vec3 goldTint = vec3(0.86, 0.74, 0.52);
+    vec3 crystal = vec3(0.97, 0.94, 0.88);
+    glass += goldTint * fresnel * 0.24;
+    glass += crystal * (spec1 + spec2 + cursorSpec);
+    glass += mix(goldTint, crystal, 0.55) * rimBand * (0.28 + fresnel * 0.45);
 
     vec4 glassPremul = vec4(glass * mask, mask);
     result = glassPremul + result * (1.0 - mask);
