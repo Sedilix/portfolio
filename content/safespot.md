@@ -1,6 +1,7 @@
 ---
 title: SafeSpot.SG
 tagline: A visual pickup and emergency location assistant for Singapore
+status: wip
 tags: [ai, maps, voice, accessibility]
 logo: logos/safespot.png
 featured: true
