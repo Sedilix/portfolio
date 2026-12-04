@@ -184,14 +184,15 @@ const favicon = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www
         <div class="venture-grid">
           {site.companies.map((c) => (
             <article class="folio-card glow-card reveal">
-              <div class="fc-top">
+              <div class="fc-head">
+                <div class="fc-title-group">
+                  <h3>{c.live ? <a href={c.live}>{c.title}</a> : c.title}</h3>
+                  {c.role && <p class="fc-role">{c.role}</p>}
+                </div>
                 <div class="fc-logo">
                   {c.logoDark || c.logo ? <img src={`${base}${c.logoDark || c.logo}`} alt="" /> : <span>{c.title[0]}</span>}
                 </div>
-                {seals[c.status] && <img class="micro-seal" src={seals[c.status]} alt={c.status} width="26" height="26" />}
               </div>
-              <h3>{c.live ? <a href={c.live}>{c.title}</a> : c.title}</h3>
-              {c.role && <p class="fc-role">{c.role}</p>}
               <p class="fc-desc">{c.tagline}</p>
               {c.live && <p class="fc-link">{host(c.live)} <span class="arrow">↗</span></p>}
             </article>
@@ -628,19 +629,20 @@ const favicon = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www
     .folio-card:hover::before { opacity: 1; }
     .folio-card:hover .arrow { transform: translate(2px, -2px); color: var(--gold); }
 
-    .fc-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 22px; }
+    .fc-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; margin-bottom: 16px; }
+    .fc-title-group { min-width: 0; }
     .fc-logo {
-      width: 48px; height: 48px; border-radius: 11px; padding: 7px; overflow: hidden;
-      display: grid; place-items: center; background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.12);
+      width: 64px; height: 64px; flex: none;
+      display: grid; place-items: center;
     }
-    .fc-logo.small { width: 42px; height: 42px; padding: 6px; flex: none; }
-    .fc-logo img { width: 100%; height: 100%; object-fit: contain; border-radius: 5px; }
-    .fc-logo span { font-family: var(--serif); font-size: 20px; color: var(--gold); }
-    .micro-seal { opacity: 0.88; }
+    .fc-logo.small { width: 42px; height: 42px; flex: none; }
+    .fc-logo img { width: 100%; height: 100%; object-fit: contain; border-radius: 10px; }
+    .fc-logo.small img { border-radius: 8px; }
+    .fc-logo span { font-family: var(--serif); font-size: 24px; font-weight: 700; color: var(--gold); }
     .folio-card h3 { margin: 0 0 6px; font-family: var(--serif); font-weight: 700; font-size: 1.65rem; line-height: 1.15; }
     .folio-card h3 a { text-decoration: none; }
     .folio-card h3 a::after { content: ''; position: absolute; inset: 0; }
-    .fc-role { margin: 0 0 12px; font-family: var(--mono); font-size: 10.5px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--gold); }
+    .fc-role { margin: 0; font-family: var(--mono); font-size: 10.5px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--gold); }
     .fc-desc { margin: 0; font-size: 15.5px; font-weight: 500; line-height: 1.55; color: var(--muted); }
     .fc-link { margin: auto 0 0; padding-top: 22px; font-family: var(--mono); font-size: 12px; color: var(--fg); display: flex; justify-content: space-between; }
     .arrow { transition: transform 0.2s, color 0.2s; }
@@ -676,8 +678,8 @@ const favicon = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www
     .exp-row:hover { background: rgba(255, 255, 255, 0.02); }
     .exp-period { font-family: var(--mono); font-size: 12px; color: var(--muted); padding-top: 4px; }
     .exp-head { display: flex; align-items: center; gap: 12px; }
-    .exp-logo { width: 34px; height: 34px; border-radius: 7px; padding: 4px; overflow: hidden; display: grid; place-items: center; background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.12); flex: none; }
-    .exp-logo img { width: 100%; height: 100%; object-fit: contain; border-radius: 4px; }
+    .exp-logo { width: 32px; height: 32px; display: grid; place-items: center; flex: none; }
+    .exp-logo img { width: 100%; height: 100%; object-fit: contain; border-radius: 6px; }
     .exp-head h3 { margin: 0; font-size: 16.5px; font-weight: 600; }
     .exp-head .dim { color: #5c6272; }
     .exp-head a { text-decoration: none; border-bottom: 1px solid rgba(214, 180, 121, 0.4); transition: color 0.2s, border-color 0.2s; }
