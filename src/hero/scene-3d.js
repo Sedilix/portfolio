@@ -6,6 +6,7 @@
 //   - DPR capped by role (1.75 desktop, 1.5 mobile), coarsened density < 640px
 //   - Reduced motion renders one settled 3D frame (never blanks the scene)
 //   - Gently audio-reactive when Living The Dream plays on the lanyard VU meter
+import voidParticles from './void-particles.json';
 const hero = document.querySelector('.hero');
 const artEl = hero?.querySelector('.poster-art');
 const canvas = hero?.querySelector('canvas.scene-3d');
@@ -305,6 +306,85 @@ void main() {
   outColor = vec4(col * alpha, alpha);
 }`;
 
+// Pass 4: Individual obsidian-void particles behind the blossom branch falling slowly toward the ground
+const VOID_VERT = `#version 300 es
+precision highp float;
+
+in vec4 aVoidA; // (u0, v0, radiusPx, phase)
+in vec4 aVoidB; // (r, g, b, speed)
+
+uniform sampler2D uTex;
+uniform vec2 uArtRect;
+uniform vec2 uArtOff;
+uniform vec2 uHeroSize;
+uniform vec2 uImgSize;
+uniform vec2 uCam;
+uniform float uTime;
+uniform float uMotion;
+uniform float uDpr;
+
+out vec3 vCol;
+out float vAlpha;
+
+void main() {
+  float u0 = aVoidA.x;
+  float v0 = aVoidA.y;
+  float radius = aVoidA.z;
+  float phase = aVoidA.w;
+  float speed = aVoidB.w;
+
+  float t = uTime * uMotion;
+  float span = max(0.26, 0.97 - v0);
+  float fall = uMotion > 0.5 ? mod(t * speed + phase * span, span) : 0.0;
+
+  float u = u0 + sin(t * 0.55 + phase * 6.28318) * 0.0045 * uMotion;
+  float v = v0 + fall;
+
+  // Mask out if behind the blossom branch, twigs, or torn paper edge (only visible in dark obsidian void)
+  vec3 bg = texture(uTex, vec2(u, v)).rgb;
+  float bgLuma = dot(bg, vec3(0.299, 0.587, 0.114));
+  float behindArt = smoothstep(0.14, 0.06, bgLuma) * smoothstep(0.14, 0.05, bg.r - bg.b);
+
+  // Fade in gently from origin and fade out near the ground
+  float cycleFade = uMotion > 0.5
+    ? smoothstep(0.0, 0.045, fall) * smoothstep(0.97, 0.80, v)
+    : 1.0;
+
+  // Match BG_FRAG cover UV -> hero px -> NDC (with matching foreground parallax)
+  float boxAsp = uArtRect.x / max(uArtRect.y, 1.0);
+  float imgAsp = uImgSize.x / max(uImgSize.y, 1.0);
+  vec2 drawSize = boxAsp > imgAsp
+    ? vec2(uArtRect.x, uArtRect.x / imgAsp)
+    : vec2(uArtRect.y * imgAsp, uArtRect.y);
+  vec2 offset = vec2(uArtRect.x - drawSize.x, (uArtRect.y - drawSize.y) * 0.5);
+
+  // Apply matching depth parallax offset (supertree/void foreground depth ~ 0.65)
+  vec2 perspShift = vec2(uCam.x * 0.021, uCam.y * 0.014) * (0.65 - 0.28);
+  vec2 heroPx = uArtOff + offset + (vec2(u, v) + perspShift) * drawSize;
+  vec2 uvScreen = heroPx / max(uHeroSize, vec2(1.0));
+  vec2 ndc = vec2(uvScreen.x * 2.0 - 1.0, 1.0 - uvScreen.y * 2.0);
+
+  gl_Position = vec4(ndc, 0.0, 1.0);
+  gl_PointSize = clamp(radius * 1.45 * uDpr, 1.5, 9.0);
+
+  vCol = aVoidB.rgb;
+  float twinkle = 0.78 + 0.22 * sin(t * 1.8 + phase * 12.566);
+  vAlpha = behindArt * cycleFade * twinkle;
+}`;
+
+const VOID_FRAG = `#version 300 es
+precision highp float;
+in vec3 vCol;
+in float vAlpha;
+out vec4 outColor;
+void main() {
+  if (vAlpha <= 0.004) discard;
+  float r = length(gl_PointCoord - 0.5);
+  if (r > 0.5) discard;
+  float a = smoothstep(0.5, 0.08, r) * vAlpha;
+  outColor = vec4(vCol * a, a);
+}`;
+
 function loadImage(src) {
   return new Promise((ok, fail) => {
     const im = new Image();
@@ -348,6 +428,7 @@ async function initScene3D() {
   const bgProg = link(BG_VERT, BG_FRAG);
   const lineProg = link(LINE_VERT, LINE_FRAG);
   const partProg = link(PART_VERT, PART_FRAG);
+  const voidProg = link(VOID_VERT, VOID_FRAG);
 
   // Pass 1 VAO: fullscreen triangle
   const bgVao = gl.createVertexArray();
@@ -440,12 +521,44 @@ async function initScene3D() {
   gl.enableVertexAttribArray(aParamLoc);
   gl.vertexAttribPointer(aParamLoc, 2, gl.FLOAT, false, 0, 0);
 
+  // Pass 4 VAO: Individual obsidian-void particles extracted from sg-poster.webp
+  const VOID_COUNT = voidParticles.length;
+  const voidA = new Float32Array(VOID_COUNT * 4);
+  const voidB = new Float32Array(VOID_COUNT * 4);
+  for (let i = 0; i < VOID_COUNT; i++) {
+    const [u0, v0, rad, r, g, b] = voidParticles[i];
+    const phase = hash1(i * 9.37 + 1.9);
+    const speed = 0.014 + hash1(i * 15.13 + 3.1) * 0.018;
+    voidA[i * 4] = u0; voidA[i * 4 + 1] = v0; voidA[i * 4 + 2] = rad; voidA[i * 4 + 3] = phase;
+    voidB[i * 4] = r / 255; voidB[i * 4 + 1] = g / 255; voidB[i * 4 + 2] = b / 255; voidB[i * 4 + 3] = speed;
+  }
+  const voidVao = gl.createVertexArray();
+  gl.bindVertexArray(voidVao);
+  const voidBufA = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, voidBufA);
+  gl.bufferData(gl.ARRAY_BUFFER, voidA, gl.STATIC_DRAW);
+  const aVoidALoc = gl.getAttribLocation(voidProg, 'aVoidA');
+  gl.enableVertexAttribArray(aVoidALoc);
+  gl.vertexAttribPointer(aVoidALoc, 4, gl.FLOAT, false, 0, 0);
+
+  const voidBufB = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, voidBufB);
+  gl.bufferData(gl.ARRAY_BUFFER, voidB, gl.STATIC_DRAW);
+  const aVoidBLoc = gl.getAttribLocation(voidProg, 'aVoidB');
+  gl.enableVertexAttribArray(aVoidBLoc);
+  gl.vertexAttribPointer(aVoidBLoc, 4, gl.FLOAT, false, 0, 0);
+
   const Ubg = (n) => gl.getUniformLocation(bgProg, n);
   const Up = (n) => gl.getUniformLocation(partProg, n);
+  const Uv = (n) => gl.getUniformLocation(voidProg, n);
 
   gl.useProgram(bgProg);
   gl.uniform1i(Ubg('uTex'), 0);
   gl.uniform2f(Ubg('uImgSize'), img.naturalWidth, img.naturalHeight);
+
+  gl.useProgram(voidProg);
+  gl.uniform1i(Uv('uTex'), 0);
+  gl.uniform2f(Uv('uImgSize'), img.naturalWidth, img.naturalHeight);
 
   const reducedMQ = matchMedia('(prefers-reduced-motion: reduce)');
   let reduced = reducedMQ.matches;
@@ -550,6 +663,18 @@ async function initScene3D() {
     gl.uniform1f(Up('uDpr'), dpr);
     gl.uniform1f(Up('uAudio'), audio);
     gl.drawArrays(gl.POINTS, 0, particleCount);
+
+    // Pass 4: Individual obsidian-void particles falling slowly behind the blossom branch
+    gl.useProgram(voidProg);
+    gl.bindVertexArray(voidVao);
+    gl.uniform2f(Uv('uArtRect'), artW, artH);
+    gl.uniform2f(Uv('uArtOff'), artOffX, artOffY);
+    gl.uniform2f(Uv('uHeroSize'), heroW, heroH);
+    gl.uniform2f(Uv('uCam'), camX, camY);
+    gl.uniform1f(Uv('uTime'), elapsed);
+    gl.uniform1f(Uv('uMotion'), motion);
+    gl.uniform1f(Uv('uDpr'), dpr);
+    gl.drawArrays(gl.POINTS, 0, VOID_COUNT);
   };
 
   const measure = () => {
