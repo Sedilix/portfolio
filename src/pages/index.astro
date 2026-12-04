@@ -6,6 +6,14 @@ import BuildsCarousel from '../components/BuildsCarousel.astro';
 const current = site.projects.filter((p) => !p.archived);
 const past = site.projects.filter((p) => p.archived);
 const now = site.positions[0];
+const founderGroups = Object.entries(
+  site.positions
+    .filter((p) => !p['Finished On'] && /founder/i.test(p['Title']))
+    .reduce((acc, p) => {
+      (acc[p['Title']] ??= []).push(p['Company Name']);
+      return acc;
+    }, {})
+);
 const host = (url) => { try { return new URL(url).hostname.replace(/^www\./, ''); } catch { return url; } };
 const page = (p) => p.bodyHtml && `${base}projects/${p.slug}.html`;
 const links = [...Object.entries(site.links ?? {}), ['CV', `${base}cv.pdf`]];
@@ -88,10 +96,14 @@ const favicon = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www
               <span>{site.name.split(' ').slice(1).join(' ')}</span>
             </h1>
 
-            {now && (
+            {founderGroups.length > 0 && (
               <div class="field">
                 <p class="label">CURRENTLY</p>
-                <p class="value">{now['Title']} · {now['Company Name']}</p>
+                <div class="value value-list">
+                  {founderGroups.map(([role, orgs]) => (
+                    <p>{role} · <span>{orgs.join(', ')}</span></p>
+                  ))}
+                </div>
               </div>
             )}
 
@@ -651,7 +663,10 @@ const favicon = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www
 
     .field { margin-bottom: 12px; }
     .label { margin: 0 0 4px; font-family: var(--mono); font-size: 9px; letter-spacing: 0.14em; color: #727788; }
-    .value { margin: 0; font-size: 13.5px; color: #e8e2d5; font-weight: 600; }
+    .value { margin: 0; font-size: 13px; line-height: 1.32; color: #e8e2d5; font-weight: 600; }
+    .value-list p { margin: 0; }
+    .value-list p + p { margin-top: 2px; }
+    .value-list span { color: rgba(232, 226, 213, 0.82); font-weight: 500; }
     .chips { display: flex; flex-wrap: wrap; gap: 5px; margin: 0; }
     .chips a {
       font-family: var(--mono); font-size: 10px; text-decoration: none;
