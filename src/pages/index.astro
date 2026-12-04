@@ -52,6 +52,7 @@ const favicon = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www
     <canvas class="scene-3d" aria-hidden="true"></canvas>
     <div class="poster-vignette" aria-hidden="true"></div>
     <div class="print-grain" aria-hidden="true"></div>
+    <canvas class="branch-3d" data-model={`${base}models/branch.glb`} aria-hidden="true"></canvas>
 
     <header class="poster-top">
       <nav class="poster-nav" aria-label="Primary">
@@ -75,24 +76,7 @@ const favicon = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www
     </svg>
 
     <div class="badge">
-      <svg class="clasp" viewBox="0 0 40 52" aria-hidden="true">
-        <defs>
-          <linearGradient id="brass" x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0%" stop-color="#f2dfb8" />
-            <stop offset="38%" stop-color="#b89355" />
-            <stop offset="72%" stop-color="#4c3d25" />
-            <stop offset="100%" stop-color="#dfc38d" />
-          </linearGradient>
-          <linearGradient id="brassDark" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stop-color="#7c6640" />
-            <stop offset="100%" stop-color="#221c14" />
-          </linearGradient>
-        </defs>
-        <rect x="11" y="2" width="18" height="10" rx="5" fill="none" stroke="url(#brass)" stroke-width="2.8" />
-        <rect x="15" y="11" width="10" height="7" rx="2" fill="url(#brassDark)" stroke="#cbb07c" stroke-width="0.6" />
-        <path d="M13 18 H27 L25 47 Q20 50 15 47 Z" fill="url(#brass)" stroke="#231c12" stroke-width="0.8" />
-        <circle cx="20" cy="25" r="2.2" fill="#18140f" stroke="#ebd4a7" stroke-width="0.6" />
-      </svg>
+      <img class="clasp" src={`${base}art/clasp.webp`} alt="" width="30" height="56" draggable="false" />
 
       <div class="slab">
         <div class="sleeve">
@@ -400,6 +384,7 @@ const favicon = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www
 
   <script>
     import '../hero/scene-3d.js';
+    import '../hero/branch-3d.js';
     import '../hero/badge.js';
     import '../hero/liquid-nav.js';
     import '../hero/vu-meter.js';
@@ -486,6 +471,10 @@ const favicon = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www
       position: absolute; inset: 0; width: 100%; height: 100%; z-index: 0;
       pointer-events: none;
     }
+    .branch-3d {
+      position: absolute; inset: 0; width: 100%; height: 100%; z-index: 4;
+      pointer-events: none;
+    }
     .poster-vignette {
       position: absolute; inset: 0; z-index: 1; pointer-events: none;
       background:
@@ -567,7 +556,7 @@ const favicon = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www
     .hero.dragging .badge { cursor: grabbing; }
     .badge, .slab { transform-style: preserve-3d; }
     .slab { position: relative; --t: 10px; }
-    .clasp { display: block; width: 38px; height: 50px; margin: 0 auto -9px; position: relative; z-index: 2; filter: drop-shadow(0 8px 12px rgba(0,0,0,0.7)); }
+    .clasp { display: block; width: 32px; height: 58px; object-fit: contain; margin: 0 auto -18px; position: relative; z-index: 2; filter: drop-shadow(0 8px 14px rgba(0,0,0,0.75)); }
 
     .edge, .back { position: absolute; display: block; pointer-events: none; }
     .edge {

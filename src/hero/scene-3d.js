@@ -6,8 +6,6 @@
 //   - DPR capped by role (1.75 desktop, 1.5 mobile), coarsened density < 640px
 //   - Reduced motion renders one settled 3D frame (never blanks the scene)
 //   - Gently audio-reactive when Living The Dream plays on the lanyard VU meter
-import { BRANCH_VERT, BRANCH_FRAG, buildBranchGeometry } from './branch-mesh.js';
-
 const hero = document.querySelector('.hero');
 const artEl = hero?.querySelector('.poster-art');
 const canvas = hero?.querySelector('canvas.scene-3d');
@@ -312,7 +310,6 @@ async function initScene3D() {
   const bgProg = link(BG_VERT, BG_FRAG);
   const lineProg = link(LINE_VERT, LINE_FRAG);
   const partProg = link(PART_VERT, PART_FRAG);
-  const branchProg = link(BRANCH_VERT, BRANCH_FRAG);
 
   // Pass 1 VAO: fullscreen triangle
   const bgVao = gl.createVertexArray();
@@ -405,29 +402,8 @@ async function initScene3D() {
   gl.enableVertexAttribArray(aParamLoc);
   gl.vertexAttribPointer(aParamLoc, 2, gl.FLOAT, false, 0, 0);
 
-  // Pass 4 VAO: Procedural 3D bougainvillea branch & 5-petal blossom mesh
-  const branchGeo = buildBranchGeometry();
-  const branchVao = gl.createVertexArray();
-  gl.bindVertexArray(branchVao);
-  const branchVbo = gl.createBuffer();
-  gl.bindBuffer(gl.ARRAY_BUFFER, branchVbo);
-  gl.bufferData(gl.ARRAY_BUFFER, branchGeo.vertices, gl.STATIC_DRAW);
-  const branchIbo = gl.createBuffer();
-  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, branchIbo);
-  gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, branchGeo.indices, gl.STATIC_DRAW);
-  const bPosLoc = gl.getAttribLocation(branchProg, 'aPos');
-  const bNrmLoc = gl.getAttribLocation(branchProg, 'aNormal');
-  const bMetaLoc = gl.getAttribLocation(branchProg, 'aMeta');
-  gl.enableVertexAttribArray(bPosLoc);
-  gl.vertexAttribPointer(bPosLoc, 3, gl.FLOAT, false, 32, 0);
-  gl.enableVertexAttribArray(bNrmLoc);
-  gl.vertexAttribPointer(bNrmLoc, 3, gl.FLOAT, false, 32, 12);
-  gl.enableVertexAttribArray(bMetaLoc);
-  gl.vertexAttribPointer(bMetaLoc, 2, gl.FLOAT, false, 32, 24);
-
   const Ubg = (n) => gl.getUniformLocation(bgProg, n);
   const Up = (n) => gl.getUniformLocation(partProg, n);
-  const Ub = (n) => gl.getUniformLocation(branchProg, n);
 
   gl.useProgram(bgProg);
   gl.uniform1i(Ubg('uTex'), 0);
@@ -536,21 +512,6 @@ async function initScene3D() {
     gl.uniform1f(Up('uDpr'), dpr);
     gl.uniform1f(Up('uAudio'), audio);
     gl.drawArrays(gl.POINTS, 0, particleCount);
-
-    // Pass 4: Real 3D bougainvillea branch & 5-petal blossoms (depth-tested)
-    gl.clear(gl.DEPTH_BUFFER_BIT);
-    gl.enable(gl.DEPTH_TEST);
-    gl.disable(gl.BLEND);
-    gl.useProgram(branchProg);
-    gl.bindVertexArray(branchVao);
-    gl.uniform2f(Ub('uCam'), camX, camY);
-    gl.uniform2f(Ub('uPointer'), smoothPtrX, smoothPtrY);
-    gl.uniform1f(Ub('uAspect'), heroW / Math.max(heroH, 1));
-    gl.uniform1f(Ub('uTime'), elapsed);
-    gl.uniform1f(Ub('uMotion'), motion);
-    gl.uniform1f(Ub('uAudio'), audio);
-    gl.drawElements(gl.TRIANGLES, branchGeo.count, gl.UNSIGNED_SHORT, 0);
-    gl.disable(gl.DEPTH_TEST);
   };
 
   const measure = () => {
