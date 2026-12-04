@@ -59,7 +59,19 @@ function start() {
     tilt += (Math.max(-50, Math.min(50, -(T.x - T.px) * 4)) - tilt) * 0.1;      // swinging sideways turns the card about its height
     tiltX += (Math.max(-30, Math.min(30, (T.y - T.py) * 3)) - tiltX) * 0.1;     // and moving up or down about its width
     badge.style.transform = `translate(-50%, 0) translate3d(${T.x - rest.x}px, ${T.y - rest.y}px, 0) rotate(${angle}rad) rotateY(${tilt}deg) rotateX(${tiltX}deg)`;
+    const cx = (T.x + B.x) * 0.5, cy = (T.y + B.y) * 0.5;
+    const nx = cx / (hero.clientWidth || 1), ny = cy / (hero.clientHeight || 1);
+    const angleDeg = (angle * 180) / Math.PI;
+    // Physical light from upper-right: reflection sweeps across the glass with position, swing angle, and 3D tilt.
+    const gx = Math.max(0, Math.min(100, 50 + (0.55 - nx) * 75 - (tilt / 50) * 55 - angleDeg * 0.9));
+    const gy = Math.max(0, Math.min(100, 50 + (0.4 - ny) * 60 + (tiltX / 30) * 45));
+    const gAng = 118 - angleDeg * 0.85 + tilt * 0.5;
+    const gOp = Math.max(0.38, Math.min(1.15, 0.52 + nx * 0.55 + Math.abs(tilt) / 65));
     badge.style.setProperty('--ry', (tilt / 50).toFixed(3));
+    badge.style.setProperty('--glare-x', `${gx.toFixed(1)}%`);
+    badge.style.setProperty('--glare-y', `${gy.toFixed(1)}%`);
+    badge.style.setProperty('--glare-ang', `${gAng.toFixed(1)}deg`);
+    badge.style.setProperty('--glare-op', gOp.toFixed(3));
     ropes.forEach((r, i) => {
       let d = `M${r[0].x} ${r[0].y}`;
       for (let j = 1; j < r.length - 1; j++) d += `Q${r[j].x} ${r[j].y} ${(r[j].x + r[j + 1].x) / 2} ${(r[j].y + r[j + 1].y) / 2}`;
