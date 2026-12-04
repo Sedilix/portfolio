@@ -1,9 +1,11 @@
-// Interactive 3D depth-parallax skyline & volumetric particle field.
+// Interactive 3D depth-parallax skyline, obsidian constellation field & volumetric bokeh particles.
 // Crafted following the ThreeUI Canvas Craft playbook (threeui-canvas-craft, MengCo/threeui MIT):
-//   - Zero dependencies (pure WebGL2), deterministic spatial-hash particle seeding
+//   - Ported ThreeUI constellation-field + flow-field math into zero-dependency WebGL2
+//   - Deterministic spatial-hash seeding (zero Math.random() per frame)
 //   - All 5 rAF lifecycle laws (IntersectionObserver, visibilitychange, ResizeObserver, no idle-spin)
-//   - DPR capped by role (1.75 desktop, 1.5 mobile), coarsened particle density < 640px
+//   - DPR capped by role (1.75 desktop, 1.5 mobile), coarsened density < 640px
 //   - Reduced motion renders one settled 3D frame (never blanks the scene)
+//   - Gently audio-reactive when Living The Dream plays on the lanyard VU meter
 const hero = document.querySelector('.hero');
 const artEl = hero?.querySelector('.poster-art');
 const canvas = hero?.querySelector('canvas.scene-3d');
@@ -25,6 +27,7 @@ uniform vec2 uCam;        // smoothed 3D camera orbit (-1..1)
 uniform vec2 uPointer;    // pointer normalized in hero (0..1)
 uniform float uTime;
 uniform float uMotion;    // 1.0 normal, 0.0 reduced-motion settled frame
+uniform float uAudio;     // 0..1 live audio energy from VU meter
 
 out vec4 outColor;
 
@@ -54,157 +57,182 @@ vec2 heroToImgUV(vec2 heroPx) {
   return (rel - offset) / drawSize;
 }
 
-// Smooth spatial 3D depth map (no harsh luminance discontinuities along torn ink edges)
+// Smooth spatial 3D depth map (0 = distant sky/clouds, 1 = foreground Supertree/promenade)
+// Purely continuous so torn paper edges and the bougainvillea branch never shear.
 float estimateDepth(vec2 uv) {
-  float supertree = smoothstep(0.55, 0.92, uv.x) * smoothstep(0.65, 0.10, uv.y);
+  float supertree = smoothstep(0.56, 0.92, uv.x) * smoothstep(0.64, 0.12, uv.y);
   float foreground = smoothstep(0.64, 0.98, uv.y);
-  float skyline = smoothstep(0.22, 0.50, uv.y) * smoothstep(0.86, 0.56, uv.y) * smoothstep(0.18, 0.45, uv.x);
-  return clamp(0.15 + skyline * 0.35 + foreground * 0.48 + supertree * 0.38, 0.0, 1.0);
+  float skyline = smoothstep(0.22, 0.48, uv.y) * smoothstep(0.84, 0.56, uv.y) * smoothstep(0.18, 0.44, uv.x);
+  return clamp(0.10 + skyline * 0.38 + foreground * 0.52 + supertree * 0.45, 0.0, 1.0);
 }
 
 void main() {
   vec3 obsidian = vec3(0.031, 0.043, 0.063);
   vec2 uvScreen = vec2(gl_FragCoord.x / uRes.x, 1.0 - gl_FragCoord.y / uRes.y);
-  vec2 heroPx = uvScreen * uHeroSize;
-
-  // Base UV in artwork space
-  vec2 baseUV = heroToImgUV(heroPx);
-
-  // Smooth 3D perspective camera tilt + depth-layered parallax (artifact-free along torn branch)
   vec2 centered = uvScreen - 0.5;
-  vec2 perspShift = vec2(uCam.x * 0.011, uCam.y * 0.008) * (1.0 + length(centered) * 0.3);
+
+  // Subtle 3D perspective tilt of the camera plane + strong multi-plane depth parallax
+  vec2 tiltZoom = centered * (1.0 - 0.022 * (centered.x * uCam.x + centered.y * uCam.y));
+  vec2 heroPx = (tiltZoom + 0.5) * uHeroSize;
+
+  vec2 baseUV = heroToImgUV(heroPx);
   float depth = estimateDepth(baseUV);
-  vec2 uv = baseUV - perspShift * (depth - 0.3) * 1.3;
-  vec3 probe2 = (uv.x >= 0.0 && uv.x <= 1.0 && uv.y >= 0.0 && uv.y <= 1.0)
+
+  // Tactile 3D depth separation (distant sky recedes, foreground Supertree & promenade advance)
+  vec2 perspShift = vec2(uCam.x * 0.021, uCam.y * 0.014);
+  vec2 uv = baseUV - perspShift * (depth - 0.28);
+
+  vec3 probe = (uv.x >= 0.0 && uv.x <= 1.0 && uv.y >= 0.0 && uv.y <= 1.0)
     ? texture(uTex, uv).rgb
     : obsidian;
 
-  // Gentle breathing water ripples in the Marina Bay region (uv.y between 0.68 and 0.87)
-  float waterMask = smoothstep(0.67, 0.72, uv.y) * smoothstep(0.89, 0.84, uv.y)
-                  * smoothstep(0.06, 0.16, dot(probe2, vec3(0.3, 0.59, 0.11)));
+  // Living Marina Bay water ripples + interactive cursor wake across the bay
+  float waterMask = smoothstep(0.66, 0.72, uv.y) * smoothstep(0.89, 0.83, uv.y)
+                  * smoothstep(0.06, 0.16, dot(probe, vec3(0.3, 0.59, 0.11)));
   if (waterMask > 0.01 && uMotion > 0.5) {
-    float t = uTime * 1.35;
-    float w1 = sin(uv.y * 120.0 - t * 2.2 + uv.x * 22.0) * 0.0011;
-    float w2 = (noise(vec2(uv.x * 38.0 + t * 0.35, uv.y * 95.0 - t * 0.5)) - 0.5) * 0.0022;
-    // Interactive pointer ripple across the bay
+    float t = uTime * 1.45;
+    float w1 = sin(uv.y * 135.0 - t * 2.4 + uv.x * 24.0) * 0.0014;
+    float w2 = (noise(vec2(uv.x * 42.0 + t * 0.4, uv.y * 105.0 - t * 0.55)) - 0.5) * 0.0028;
     float pDist = length(uvScreen - uPointer);
-    float pWave = sin(pDist * 45.0 - uTime * 6.5) * exp(-pDist * 8.0) * 0.0028;
-    uv.x += (w1 + w2 + pWave) * waterMask;
-    uv.y += (w2 * 0.4 + pWave * 0.35) * waterMask;
+    float pWave = sin(pDist * 48.0 - uTime * 7.2) * exp(-pDist * 7.5) * 0.0042;
+    float audioRipple = (1.0 + uAudio * 0.8);
+    uv.x += (w1 + w2 + pWave) * waterMask * audioRipple;
+    uv.y += (w2 * 0.45 + pWave * 0.4) * waterMask * audioRipple;
   }
 
   vec3 col = obsidian;
   if (uv.x >= 0.0 && uv.x <= 1.0 && uv.y >= 0.0 && uv.y <= 1.0) {
     col = texture(uTex, uv).rgb;
-    // Match .poster-art feathered left edge into #080b10
     float relX = heroPx.x - uArtOff.x;
     float leftFade = smoothstep(0.0, uArtRect.x * 0.12, relX);
     col = mix(obsidian, col, leftFade);
   }
 
-  // Subtle living warm-gold window twinkle on Marina Bay Sands & CBD towers
-  float warmGold = smoothstep(0.55, 0.82, col.r) * smoothstep(0.45, 0.75, col.g) * smoothstep(0.65, 0.35, col.b);
-  float towerZone = smoothstep(0.28, 0.38, uv.y) * smoothstep(0.68, 0.58, uv.y) * smoothstep(0.30, 0.78, uv.x);
+  // Living golden window twinkles on Marina Bay Sands & CBD towers (pulses gently with audio)
+  float warmGold = smoothstep(0.52, 0.82, col.r) * smoothstep(0.42, 0.75, col.g) * smoothstep(0.65, 0.32, col.b);
+  float towerZone = smoothstep(0.28, 0.38, uv.y) * smoothstep(0.68, 0.58, uv.y) * smoothstep(0.28, 0.78, uv.x);
   if (warmGold * towerZone > 0.05 && uMotion > 0.5) {
-    float twinkle = 0.85 + 0.35 * sin(uTime * 2.6 + floor(uv.x * 160.0) * 7.3 + floor(uv.y * 160.0) * 13.7);
-    col += vec3(0.14, 0.10, 0.04) * warmGold * towerZone * twinkle;
+    float twinkle = 0.75 + 0.45 * sin(uTime * 2.8 + floor(uv.x * 165.0) * 7.3 + floor(uv.y * 165.0) * 13.7);
+    col += vec3(0.18, 0.12, 0.04) * warmGold * towerZone * twinkle * (1.0 + uAudio * 1.15);
   }
 
-  // Soft golden water caustic glint
+  // Warm breathing lantern aura inside the golden Supertree canopy
+  float treeDist = length((uv - vec2(0.81, 0.22)) * vec2(1.0, 1.25));
+  float treeGlow = exp(-treeDist * treeDist * 26.0) * (0.14 + 0.05 * sin(uTime * 1.4 * uMotion) + uAudio * 0.18);
+  col += vec3(0.95, 0.68, 0.28) * treeGlow;
+
+  // Shimmering golden water caustics in Marina Bay
   if (waterMask > 0.01 && uMotion > 0.5) {
-    float glint = pow(noise(vec2(uv.x * 55.0 + uTime * 0.4, uv.y * 110.0 - uTime * 0.6)), 4.0);
-    col += vec3(0.22, 0.18, 0.10) * glint * waterMask * 0.65;
+    float glint = pow(noise(vec2(uv.x * 58.0 + uTime * 0.45, uv.y * 115.0 - uTime * 0.65)), 3.6);
+    col += vec3(0.28, 0.22, 0.11) * glint * waterMask * (0.7 + uAudio * 0.85);
   }
 
-  // Subtle volumetric diagonal light shaft breathing along the torn beam
+  // Volumetric diagonal spotlight shaft sweeping down onto the promenade figure
   float diag = (uvScreen.x - 0.58) + (uvScreen.y - 0.5) * 0.52;
-  float beam = exp(-pow(diag * 3.2 - uCam.x * 0.18, 2.0)) * (0.045 + 0.015 * sin(uTime * 0.7 * uMotion));
-  col += vec3(0.95, 0.85, 0.65) * beam * smoothstep(1.0, 0.05, uvScreen.y);
+  float beam = exp(-pow(diag * 3.1 - uCam.x * 0.24, 2.0)) * (0.06 + 0.018 * sin(uTime * 0.75 * uMotion) + uAudio * 0.045);
+  col += vec3(0.96, 0.87, 0.68) * beam * smoothstep(1.02, 0.04, uvScreen.y);
 
-  // Subtle interactive pointer illumination glow in the dark void
-  float ptrGlow = exp(-length((uvScreen - uPointer) * vec2(uHeroSize.x / max(uHeroSize.y, 1.0), 1.0)) * 3.8);
-  col += vec3(0.10, 0.08, 0.05) * ptrGlow * 0.45;
+  // Subtle interactive pointer illumination in the dark obsidian space
+  float aspect = uHeroSize.x / max(uHeroSize.y, 1.0);
+  float ptrGlow = exp(-length((uvScreen - uPointer) * vec2(aspect, 1.0)) * 3.6);
+  col += vec3(0.12, 0.095, 0.06) * ptrGlow * 0.5;
 
   outColor = vec4(col, 1.0);
 }`;
 
+// Pass 2: Subtle 3D constellation filaments in the obsidian void (ThreeUI constellation-field)
+const LINE_VERT = `#version 300 es
+precision highp float;
+in vec2 aPos;
+in float aAlpha;
+out float vAlpha;
+void main() {
+  gl_Position = vec4(aPos.x, -aPos.y, 0.0, 1.0);
+  vAlpha = aAlpha;
+}`;
+
+const LINE_FRAG = `#version 300 es
+precision highp float;
+in float vAlpha;
+out vec4 outColor;
+void main() {
+  vec3 gold = vec3(0.84, 0.70, 0.47);
+  outColor = vec4(gold * vAlpha, vAlpha);
+}`;
+
+// Pass 3: 3-tier 3D depth-of-field volumetric particles
 const PART_VERT = `#version 300 es
 precision highp float;
 
-in vec4 aSeed;     // (x0, y0, z0, kind) deterministic spatial hash
+in vec4 aSeed;     // (x0, y0, z0, tier) 0 = midground gold ember, 1 = foreground bokeh orb, 2 = ambient champagne dust
 in vec2 aParams;   // (phase, size)
 
-uniform vec2 uRes;
 uniform vec2 uCam;
 uniform vec2 uPointer; // normalized 0..1
 uniform float uTime;
 uniform float uMotion;
 uniform float uDpr;
+uniform float uAudio;
 
-out float vKind;
+out float vTier;
 out float vAlpha;
-out float vDepth;
 out float vTwinkle;
 
 void main() {
   float t = uTime * uMotion;
-  float kind = aSeed.w; // 0 = gold ember/mote, 1 = crimson blossom petal, 2 = ambient obsidian dust
+  float tier = aSeed.w;
   float phase = aParams.x;
 
-  // 3D world space coordinates: x in [-1.35, 1.35], y in [-1.05, 1.05], z in [0.45, 2.4]
   vec3 pos = vec3(aSeed.x, aSeed.y, aSeed.z);
 
-  if (kind < 0.5) {
-    // Rising golden lantern embers / fireflies drifting upward & swirling gently
-    pos.y = mod(pos.y + 1.15 - t * (0.045 + aParams.y * 0.012), 2.3) - 1.15;
-    pos.x += sin(t * 0.65 + phase) * 0.06 + cos(t * 0.35 + pos.y * 2.5) * 0.03;
+  if (tier < 0.5) {
+    // Midground rising golden embers from Supertree & Marina Bay
+    pos.y = mod(pos.y + 1.15 - t * (0.048 + aParams.y * 0.012), 2.3) - 1.15;
+    pos.x += sin(t * 0.65 + phase) * 0.065 + cos(t * 0.35 + pos.y * 2.6) * 0.03;
     pos.z += sin(t * 0.45 + phase * 1.7) * 0.14;
-  } else if (kind < 1.5) {
-    // Crimson bougainvillea petals drifting diagonally from upper-right Supertree edge
-    float drift = mod(t * 0.055 + phase * 0.3, 1.0);
-    pos.x = mix(0.95, -0.35, drift) + sin(t * 1.1 + phase) * 0.05;
-    pos.y = mix(-0.75, 0.95, drift) + cos(t * 0.9 + phase * 1.3) * 0.04;
-    pos.z = 0.65 + 0.55 * sin(phase * 3.1 + t * 0.4);
+  } else if (tier < 1.5) {
+    // Foreground out-of-focus bokeh gold orbs (closest to camera -> strongest 3D parallax)
+    pos.y = mod(pos.y + 1.1 - t * (0.032 + aParams.y * 0.008), 2.2) - 1.1;
+    pos.x += cos(t * 0.42 + phase) * 0.08;
+    pos.z += sin(t * 0.3 + phase * 2.0) * 0.08;
   } else {
-    // Calm deep-space obsidian gold dust suspended around the lanyard
+    // Calm obsidian gold-leaf dust suspended in deep 3D space
     pos.x += sin(t * 0.25 + phase) * 0.035;
     pos.y += cos(t * 0.22 + phase * 1.4) * 0.035;
   }
 
-  // Interactive 3D pointer repulsion + swirl field
+  // Interactive 3D pointer swirl & gentle repulsion
   vec2 ptrWorld = (uPointer * 2.0 - 1.0) * vec2(1.15, 1.0);
   vec2 toP = pos.xy - ptrWorld;
   float distP = length(toP);
-  float influence = exp(-distP * distP * 9.5);
+  float influence = exp(-distP * distP * 8.0);
   vec2 swirl = vec2(-toP.y, toP.x);
-  pos.xy += (normalize(toP + 1e-4) * 0.09 + swirl * 0.12) * influence;
-  pos.z -= influence * 0.22;
+  pos.xy += (normalize(toP + 1e-4) * 0.11 + swirl * 0.16) * influence;
+  pos.z -= influence * 0.24;
 
-  // 3D perspective camera orbit driven by pointer
-  float invZ = 1.0 / max(pos.z, 0.35);
-  vec2 camShift = vec2(-uCam.x * 0.22, -uCam.y * 0.15) * (1.45 - pos.z * 0.45);
+  // True 3D perspective projection with pronounced stereo camera orbit
+  float invZ = 1.0 / max(pos.z, 0.36);
+  vec2 camShift = vec2(-uCam.x * 0.32, -uCam.y * 0.22) * (1.55 - pos.z * 0.48);
   vec2 proj = (pos.xy + camShift) * invZ * 1.12;
 
   gl_Position = vec4(proj.x, -proj.y, 0.0, 1.0);
 
-  // Depth-of-field point size (fine, crisp atmospheric motes — no oversized blobs)
-  float basePx = (kind < 0.5 ? 4.4 : 2.8) * aParams.y;
-  gl_PointSize = clamp(basePx * invZ * uDpr * (1.0 + influence * 0.45), 1.4, 11.0);
+  float basePx = (tier < 0.5 ? 4.6 : (tier < 1.5 ? 11.5 : 2.9)) * aParams.y;
+  float audioBoost = 1.0 + uAudio * (tier < 1.5 ? 0.42 : 0.15);
+  gl_PointSize = clamp(basePx * invZ * uDpr * (1.0 + influence * 0.5) * audioBoost, 1.5, 28.0);
 
-  vKind = kind;
-  vDepth = clamp((2.4 - pos.z) / 2.0, 0.15, 1.0);
-  vTwinkle = 0.65 + 0.35 * sin(t * (1.8 + aParams.y) + phase * 6.283);
-  // Soft fade near screen edges
+  vTier = tier;
+  float depthFade = clamp((2.4 - pos.z) / 1.95, 0.18, 1.0);
+  vTwinkle = 0.62 + 0.38 * sin(t * (1.9 + aParams.y) + phase * 6.283);
   float edgeFade = smoothstep(1.25, 0.85, abs(proj.x)) * smoothstep(1.2, 0.85, abs(proj.y));
-  vAlpha = edgeFade * (0.35 + vDepth * 0.55) * (1.0 + influence * 0.45);
+  vAlpha = edgeFade * (0.32 + depthFade * 0.58) * (1.0 + influence * 0.5 + uAudio * 0.35);
 }`;
 
 const PART_FRAG = `#version 300 es
 precision highp float;
 
-in float vKind;
+in float vTier;
 in float vAlpha;
-in float vDepth;
 in float vTwinkle;
 
 out vec4 outColor;
@@ -217,17 +245,23 @@ void main() {
   vec3 col;
   float alpha;
 
-  if (vKind < 0.5) {
-    // Warm antique-gold glowing ember with bright core + soft bokeh halo
-    float core = exp(-r * r * 38.0);
-    float halo = smoothstep(0.5, 0.05, r) * 0.48;
+  if (vTier < 0.5) {
+    // Crisp warm antique-gold ember
+    float core = exp(-r * r * 36.0);
+    float halo = smoothstep(0.5, 0.04, r) * 0.5;
     col = mix(vec3(0.84, 0.68, 0.42), vec3(1.0, 0.95, 0.82), core);
-    alpha = (core + halo) * vAlpha * vTwinkle * 0.85;
+    alpha = (core + halo) * vAlpha * vTwinkle * 0.88;
+  } else if (vTier < 1.5) {
+    // Soft foreground optical bokeh lens disc (subtle bright ring + diffused center)
+    float disc = smoothstep(0.5, 0.12, r);
+    float ring = exp(-pow((r - 0.34) / 0.11, 2.0)) * 0.32;
+    col = mix(vec3(0.85, 0.70, 0.44), vec3(1.0, 0.93, 0.78), disc * 0.5 + ring);
+    alpha = (disc * 0.24 + ring * 0.22) * vAlpha * vTwinkle;
   } else {
     // Fine champagne-ivory dust mote
     float dotA = smoothstep(0.5, 0.08, r);
     col = vec3(0.92, 0.86, 0.74);
-    alpha = dotA * vAlpha * vTwinkle * 0.45;
+    alpha = dotA * vAlpha * vTwinkle * 0.44;
   }
 
   outColor = vec4(col * alpha, alpha);
@@ -242,14 +276,14 @@ function loadImage(src) {
   });
 }
 
-// Deterministic spatial hash (§1.3 ThreeUI law: never Math.random() per frame)
+// Deterministic spatial hash (§1.3 ThreeUI law)
 const hash1 = (n) => {
   const x = Math.sin(n * 127.1 + 311.7) * 43758.5453123;
   return x - Math.floor(x);
 };
 
 async function initScene3D() {
-  const gl = canvas.getContext('webgl2', { alpha: false, antialias: false, powerPreference: 'high-performance' });
+  const gl = canvas.getContext('webgl2', { alpha: false, antialias: true, powerPreference: 'high-performance' });
   if (!gl) return;
 
   const bgStyle = artEl?.style.backgroundImage || '';
@@ -274,9 +308,10 @@ async function initScene3D() {
   };
 
   const bgProg = link(BG_VERT, BG_FRAG);
+  const lineProg = link(LINE_VERT, LINE_FRAG);
   const partProg = link(PART_VERT, PART_FRAG);
 
-  // Fullscreen triangle VAO for background pass
+  // Pass 1 VAO: fullscreen triangle
   const bgVao = gl.createVertexArray();
   gl.bindVertexArray(bgVao);
   const bgBuf = gl.createBuffer();
@@ -285,7 +320,7 @@ async function initScene3D() {
   gl.enableVertexAttribArray(0);
   gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
 
-  // Upload 3K skyline texture with mipmaps + anisotropy for crisp 1440p+ rendering
+  // Upload 3K skyline texture with mipmaps + anisotropy
   const tex = gl.createTexture();
   gl.activeTexture(gl.TEXTURE0);
   gl.bindTexture(gl.TEXTURE_2D, tex);
@@ -301,8 +336,32 @@ async function initScene3D() {
     gl.texParameterf(gl.TEXTURE_2D, aniso.TEXTURE_MAX_ANISOTROPY_EXT, Math.min(8, maxA));
   }
 
-  // Deterministic 3D particle geometry (260 desktop, coarsened dynamically to 110 on < 640px)
-  const MAX_PARTICLES = 260;
+  // Pass 2 VAO: dynamic 3D constellation lines in the obsidian void
+  const NODES = 34;
+  const nodes = Array.from({ length: NODES }, (_, i) => {
+    const side = i < 24 ? -1 : 1; // 24 nodes in left obsidian space, 10 in lower-right obsidian corner
+    const x0 = side < 0 ? (-1.22 + hash1(i * 4.1 + 1.3) * 1.1) : (0.48 + hash1(i * 4.7 + 2.1) * 0.72);
+    const y0 = side < 0 ? (-0.95 + hash1(i * 6.3 + 0.7) * 1.9) : (0.15 + hash1(i * 6.9 + 1.5) * 0.82);
+    const z0 = 0.75 + hash1(i * 8.1 + 3.2) * 1.25;
+    const phase = hash1(i * 11.7) * 6.28318;
+    return { x0, y0, z0, phase, px: 0, py: 0, z: z0, prox: 0 };
+  });
+  const MAX_LINE_VERTS = NODES * 8 * 2;
+  const lineData = new Float32Array(MAX_LINE_VERTS * 3); // (x, y, alpha)
+  const lineVao = gl.createVertexArray();
+  gl.bindVertexArray(lineVao);
+  const lineBuf = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, lineBuf);
+  gl.bufferData(gl.ARRAY_BUFFER, lineData.byteLength, gl.DYNAMIC_DRAW);
+  const lPosLoc = gl.getAttribLocation(lineProg, 'aPos');
+  const lAlpLoc = gl.getAttribLocation(lineProg, 'aAlpha');
+  gl.enableVertexAttribArray(lPosLoc);
+  gl.vertexAttribPointer(lPosLoc, 2, gl.FLOAT, false, 12, 0);
+  gl.enableVertexAttribArray(lAlpLoc);
+  gl.vertexAttribPointer(lAlpLoc, 1, gl.FLOAT, false, 12, 8);
+
+  // Pass 3 VAO: 3-tier 3D volumetric particles (240 desktop, 100 mobile)
+  const MAX_PARTICLES = 240;
   const seeds = new Float32Array(MAX_PARTICLES * 4);
   const params = new Float32Array(MAX_PARTICLES * 2);
   for (let i = 0; i < MAX_PARTICLES; i++) {
@@ -312,17 +371,16 @@ async function initScene3D() {
     const r3 = hash1(i * 11.13 + 8.9);
     const r4 = hash1(i * 13.71 + 0.5);
 
-    // Kind distribution: 58% fine gold embers, 42% champagne-ivory dust (no red blobs)
-    const kind = r3 < 0.58 ? 0 : 2;
-    // Bias gold embers toward the right illuminated skyline & Supertree
-    const x0 = kind === 0 ? -0.15 + r0 * 1.4 : (r0 * 2.5 - 1.25);
+    // 50% midground gold embers, 14% foreground optical bokeh orbs, 36% fine champagne dust
+    const tier = r3 < 0.50 ? 0 : (r3 < 0.64 ? 1 : 2);
+    const x0 = tier === 0 ? (-0.12 + r0 * 1.38) : (r0 * 2.5 - 1.25);
     const y0 = r1 * 2.1 - 1.05;
-    const z0 = 0.5 + r2 * 1.85;
+    const z0 = tier === 1 ? (0.48 + r2 * 0.42) : (0.82 + r2 * 1.55);
 
     seeds[i * 4] = x0;
     seeds[i * 4 + 1] = y0;
     seeds[i * 4 + 2] = z0;
-    seeds[i * 4 + 3] = kind;
+    seeds[i * 4 + 3] = tier;
 
     params[i * 2] = r4 * 6.28318;
     params[i * 2 + 1] = 0.65 + hash1(i * 17.3) * 0.9;
@@ -354,7 +412,7 @@ async function initScene3D() {
   const reducedMQ = matchMedia('(prefers-reduced-motion: reduce)');
   let reduced = reducedMQ.matches;
 
-  let dpr = 1.5;
+  let dpr = 1.5, mobile = false;
   let particleCount = MAX_PARTICLES;
   let heroW = 1, heroH = 1, artW = 1, artH = 1, artOffX = 0, artOffY = 0;
 
@@ -363,10 +421,60 @@ async function initScene3D() {
   let inView = true, raf = 0;
   const t0 = performance.now();
 
+  const buildConstellationLines = (elapsed, motion, audio) => {
+    if (mobile) return 0;
+    const t = elapsed * motion;
+    const ptrWX = (smoothPtrX * 2 - 1) * 1.15;
+    const ptrWY = smoothPtrY * 2 - 1;
+
+    for (let i = 0; i < NODES; i++) {
+      const n = nodes[i];
+      let x = n.x0 + Math.sin(t * 0.32 + n.phase) * 0.055;
+      let y = n.y0 + Math.cos(t * 0.28 + n.phase * 1.3) * 0.055;
+      let z = n.z0 + Math.sin(t * 0.22 + n.phase * 0.7) * 0.1;
+
+      const dx = x - ptrWX, dy = y - ptrWY;
+      const dist = Math.hypot(dx, dy);
+      const prox = Math.exp(-dist * dist * 5.0);
+      x += (dx / (dist + 0.001)) * prox * 0.05;
+      y += (dy / (dist + 0.001)) * prox * 0.05;
+
+      const invZ = 1.0 / Math.max(z, 0.4);
+      const csX = -camX * 0.32 * (1.55 - z * 0.48);
+      const csY = -camY * 0.22 * (1.55 - z * 0.48);
+      n.px = (x + csX) * invZ * 1.12;
+      n.py = (y + csY) * invZ * 1.12;
+      n.z = z;
+      n.prox = prox;
+    }
+
+    let vCount = 0;
+    const maxDist = 0.38;
+    for (let i = 0; i < NODES; i++) {
+      const a = nodes[i];
+      for (let j = i + 1; j < NODES; j++) {
+        if (vCount + 2 > MAX_LINE_VERTS) break;
+        const b = nodes[j];
+        const d = Math.hypot(a.px - b.px, a.py - b.py);
+        if (d < maxDist) {
+          const fade = (1 - d / maxDist);
+          const proxBoost = 1 + Math.max(a.prox, b.prox) * 2.4 + audio * 0.8;
+          const alpha = Math.min(0.26, fade * fade * 0.095 * proxBoost);
+          const o = vCount * 3;
+          lineData[o] = a.px; lineData[o + 1] = a.py; lineData[o + 2] = alpha;
+          lineData[o + 3] = b.px; lineData[o + 4] = b.py; lineData[o + 5] = alpha;
+          vCount += 2;
+        }
+      }
+    }
+    return vCount;
+  };
+
   const renderFrame = (elapsed) => {
     const motion = reduced ? 0.0 : 1.0;
+    const audio = reduced ? 0.0 : (window.__audioEnergy?.level || 0);
 
-    // Pass 1: 3D depth-parallax skyline & living bay water
+    // Pass 1: 3D depth-parallax skyline, living bay water & volumetric lighting
     gl.disable(gl.BLEND);
     gl.useProgram(bgProg);
     gl.bindVertexArray(bgVao);
@@ -378,19 +486,31 @@ async function initScene3D() {
     gl.uniform2f(Ubg('uPointer'), smoothPtrX, smoothPtrY);
     gl.uniform1f(Ubg('uTime'), elapsed);
     gl.uniform1f(Ubg('uMotion'), motion);
+    gl.uniform1f(Ubg('uAudio'), audio);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
 
-    // Pass 2: Interactive 3D volumetric particles (premultiplied alpha blend)
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+
+    // Pass 2: Subtle 3D constellation filaments in the obsidian void
+    const lineVerts = buildConstellationLines(elapsed, motion, audio);
+    if (lineVerts > 0) {
+      gl.useProgram(lineProg);
+      gl.bindVertexArray(lineVao);
+      gl.bindBuffer(gl.ARRAY_BUFFER, lineBuf);
+      gl.bufferSubData(gl.ARRAY_BUFFER, 0, lineData.subarray(0, lineVerts * 3));
+      gl.drawArrays(gl.LINES, 0, lineVerts);
+    }
+
+    // Pass 3: 3-tier 3D volumetric bokeh & ember particles
     gl.useProgram(partProg);
     gl.bindVertexArray(partVao);
-    gl.uniform2f(Up('uRes'), canvas.width, canvas.height);
     gl.uniform2f(Up('uCam'), camX, camY);
     gl.uniform2f(Up('uPointer'), smoothPtrX, smoothPtrY);
     gl.uniform1f(Up('uTime'), elapsed);
     gl.uniform1f(Up('uMotion'), motion);
     gl.uniform1f(Up('uDpr'), dpr);
+    gl.uniform1f(Up('uAudio'), audio);
     gl.drawArrays(gl.POINTS, 0, particleCount);
   };
 
@@ -404,10 +524,10 @@ async function initScene3D() {
     artOffX = ar.left - hr.left;
     artOffY = ar.top - hr.top;
 
-    // ThreeUI Canvas Craft §3 DPR caps + §5 responsive particle density
-    const mobile = heroW < 640;
+    // ThreeUI Canvas Craft §3 DPR caps + §5 responsive density
+    mobile = heroW < 640;
     dpr = Math.min(devicePixelRatio || 1, mobile ? 1.5 : 1.75);
-    particleCount = mobile ? 110 : MAX_PARTICLES;
+    particleCount = mobile ? 100 : MAX_PARTICLES;
 
     const cw = Math.round(heroW * dpr);
     const ch = Math.round(heroH * dpr);
@@ -422,10 +542,10 @@ async function initScene3D() {
   const tick = (now) => {
     raf = 0;
     if (!inView || document.hidden || reduced) return;
-    camX += (targetCamX - camX) * 0.06;
-    camY += (targetCamY - camY) * 0.06;
-    smoothPtrX += (ptrX - smoothPtrX) * 0.09;
-    smoothPtrY += (ptrY - smoothPtrY) * 0.09;
+    camX += (targetCamX - camX) * 0.065;
+    camY += (targetCamY - camY) * 0.065;
+    smoothPtrX += (ptrX - smoothPtrX) * 0.1;
+    smoothPtrY += (ptrY - smoothPtrY) * 0.1;
     renderFrame((now - t0) / 1000);
     raf = requestAnimationFrame(tick);
   };

@@ -43,6 +43,7 @@ if (strip && btn && barsWrap && audioSrc) {
     leds.forEach((el) => { el.classList.remove('on', 'peak'); });
     peakIdx = -1;
     smoothLevel = 0;
+    window.__audioEnergy = { level: 0, peak: 0 };
   };
 
   const tick = () => {
@@ -64,6 +65,7 @@ if (strip && btn && barsWrap && audioSrc) {
     smoothLevel = rawLevel > smoothLevel
       ? smoothLevel + (rawLevel - smoothLevel) * 0.55   // fast attack
       : smoothLevel + (rawLevel - smoothLevel) * 0.16;  // smooth release
+    window.__audioEnergy = { level: smoothLevel, peak: maxAmp };
 
     const litCount = Math.round(smoothLevel * SEGMENTS);
     if (litCount >= peakIdx) {
