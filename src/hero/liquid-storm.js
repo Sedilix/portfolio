@@ -66,7 +66,7 @@ const SHADERS = {
       o = vec4(texture(uVelocity, vUv).xy - vec2(R - L, T - B), 0., 1.); }`,
 
   // the storm: domain-warped clouds, lit from above so their tops glow against a near-black sky
-  storm: NOISE + `uniform float aspect, time, flash;
+  storm: NOISE + `uniform float aspect, time, flash; uniform vec2 flashAt;
     float cloud(vec2 p) {
       float t = time * .018;
       vec2 q = vec2(fbm(p + vec2(t, 0.)), fbm(p + vec2(5.2, 1.3) - vec2(t * .7, 0.)));
@@ -84,21 +84,20 @@ const SHADERS = {
       bank *= .75 + .25 * smoothstep(.56, .8, c);                        // thin edges let the sky through
       vec3 col = mix(sky, bank, body);
       col *= .55 + .45 * smoothstep(.02, .62, vUv.y);                     // a dark ground under the headline
-      col += flash * vec3(.5, .55, .7) * (.3 + body) * smoothstep(.95, .05, distance(vUv, vec2(.72, .78)));
+      col += flash * vec3(.5, .55, .7) * (.3 + body) * smoothstep(.95, .05, distance(vUv, flashAt));
       o = vec4(col, 1.);
     }`,
 
   // the glass, drawn from the fluid's glass field: clear, refracting, with sharp highlights
-  display: `uniform sampler2D uDye, uSoft, uStorm, uText; uniform vec2 softTexel; uniform float hasText;
+  display: `uniform sampler2D uSoft, uWide, uStorm, uText, uBolt; uniform vec2 softTexel; uniform float hasText, bolt;
     vec3 behind(vec2 uv) {
       vec3 c = texture(uStorm, uv).rgb;
       return hasText > .5 ? mix(c, vec3(.92), texture(uText, vec2(uv.x, 1. - uv.y)).a) : c;
     }
     const float TH = .14;
-    float H(vec2 uv) {
-      float s = texture(uSoft, uv).r;
-      float inside = smoothstep(TH, TH + .3, s);
-      return inside * .9 + smoothstep(TH + .35, TH + .9, s) * .1 * smoothstep(.2, 1.6, texture(uDye, uv).r);
+    float H(vec2 uv) {                                                   // a smooth body with a crisp rim
+      float a = texture(uSoft, uv).r, b = texture(uWide, uv).r;
+      return .4 * a / (a + .12) + .6 * b / (b + .12);
     }
     void main() {
       float s = texture(uSoft, vUv).r;
@@ -106,21 +105,23 @@ const SHADERS = {
       float mask = smoothstep(TH - w, TH + w, s);                        // a smooth, crisp liquid contour
       vec3 col = behind(vUv);
       if (mask > 0.) {
-        vec2 e = softTexel * 2.5;
+        vec2 e = softTexel * 2.;
         vec2 g = vec2(H(vUv + vec2(e.x, 0.)) - H(vUv - vec2(e.x, 0.)), H(vUv + vec2(0., e.y)) - H(vUv - vec2(0., e.y)));
-        vec3 n = normalize(vec3(-g * 4.5, 1.));
+        vec3 n = normalize(vec3(-g * 6., 1.));
         float slope = 1. - n.z;
         vec2 off = n.xy * .06;
         vec3 refr = vec3(behind(vUv - off).r, behind(vUv - off * 1.07).g, behind(vUv - off * 1.14).b);
         float fres = pow(slope, 1.2);
-        vec3 film = .5 + .5 * cos(6.2832 * (slope * 3. + s * .6 + vec3(0., .33, .67)));
-        vec3 glass = refr * (1. - .42 * smoothstep(.5, .95, slope))      // dark rims where light reflects inward
-                   + film * smoothstep(.15, .5, slope) * (1. - smoothstep(.6, .9, slope)) * .07;
+        vec3 film = .5 + .5 * cos(6.2832 * (slope * 2.5 + vec3(0., .33, .67)));
+        vec3 glass = refr * (1. - .38 * smoothstep(.45, .95, slope))      // darker rims where light reflects inward
+                   + film * smoothstep(.2, .55, slope) * (1. - smoothstep(.6, .9, slope)) * .05;
         vec3 R = reflect(vec3(0., 0., -1.), n);
-        glass += smoothstep(.55, .9, texture(uStorm, clamp(vUv + R.xy * .35, 0., 1.)).r) * fres * .6;   // the storm, reflected
+        glass += smoothstep(.3, 1., texture(uStorm, clamp(vUv + R.xy * .35, 0., 1.)).r) * fres * .45;   // the storm, reflected
         vec3 h1 = normalize(vec3(-.55, .8, 1.2)), h2 = normalize(vec3(.7, -.4, 1.3));
-        float spec = smoothstep(.97, .992, dot(n, h1)) * 1.1 + smoothstep(.975, .995, dot(n, h2)) * .5;
-        glass += spec;
+        float d1 = max(dot(n, h1), 0.), d2 = max(dot(n, h2), 0.);
+        float spec = pow(d1, 60.) * .5 + pow(d1, 360.) * 1.6 + pow(d2, 140.) * .45;   // glossy: a soft sheen around a hot core
+        glass += 1.5 * spec / (1. + spec);
+        if (bolt > 0.) glass += texture(uBolt, vec2(vUv.x - off.x * .6, 1. - vUv.y + off.y * .6)).a * bolt * vec3(.78, .87, 1.) * 1.9;   // lightning caught in the glass
         col = mix(col, glass, mask);
       }
       vec2 v = vUv - .5;
@@ -188,7 +189,31 @@ function start(canvas) {
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, c);
   };
 
-  let vel, dye, soft, pressure, div, curlF, storm, aspect = 1;
+  // lightning: branching bolts drawn on a small 2D canvas, shown only inside the glass
+  const boltC = document.createElement('canvas'), bx = boltC.getContext('2d'), boltTex = gl.createTexture();
+  let bolt = 0, boltAt = null, boltRedraw = 0;
+  const branch = (x, y, a, len, w, depth) => {
+    const steps = 16, l = len / steps, pts = [[x, y]];
+    for (let i = 0; i < steps; i++) {
+      a += (Math.random() - 0.5) * 1.1; x += Math.cos(a) * l; y += Math.sin(a) * l; pts.push([x, y]);
+      if (depth < 3 && Math.random() < 0.13) branch(x, y, a + (Math.random() - 0.5) * 1.8, len * (0.25 + Math.random() * 0.4), w * 0.6, depth + 1);
+    }
+    for (const [width, alpha] of [[w * 7, 0.12], [w * 2.6, 0.35], [w, 1]]) {   // glow, halo, core
+      bx.globalAlpha = alpha; bx.lineWidth = width; bx.beginPath();
+      pts.forEach(([px, py], i) => (i ? bx.lineTo(px, py) : bx.moveTo(px, py))); bx.stroke();
+    }
+  };
+  const drawBolts = () => {
+    const W = boltC.width, H = boltC.height, x = boltAt[0] * W, y = (1 - boltAt[1]) * H;
+    bx.clearRect(0, 0, W, H); bx.strokeStyle = '#fff'; bx.lineCap = bx.lineJoin = 'round';
+    const n = 5 + Math.floor(Math.random() * 4), a0 = Math.random() * 6.2832;
+    for (let i = 0; i < n; i++) branch(x, y, a0 + (i / n) * 6.2832 + (Math.random() - 0.5) * 0.6, Math.hypot(W, H) * (0.14 + Math.random() * 0.22), Math.max(1.2, W / 700), 0);
+    tex(4, boltTex);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, boltC);
+  };
+
+  let vel, dye, soft, wide, pressure, div, curlF, storm, aspect = 1;
   const size = () => {
     const dpr = Math.min(devicePixelRatio, 1.5) * (innerWidth < 720 ? 0.85 : 1);
     canvas.width = Math.max(2, Math.round(canvas.clientWidth * dpr));
@@ -197,8 +222,9 @@ function start(canvas) {
     const sim = (n) => (aspect >= 1 ? [Math.round(n * aspect), n] : [n, Math.round(n / aspect)]);   // n on the short side
     const [sw, sh] = sim(144), [dw, dh] = sim(innerWidth < 720 ? 420 : 640);
     vel = pair(sw, sh); pressure = pair(sw, sh); div = fbo(sw, sh); curlF = fbo(sw, sh);
-    dye = pair(dw, dh); soft = pair(Math.round(dw / 2), Math.round(dh / 2));
+    dye = pair(dw, dh); soft = pair(Math.round(dw / 2), Math.round(dh / 2)); wide = pair(soft.read.w, soft.read.h);
     storm = fbo(Math.round(canvas.width / 2), Math.round(canvas.height / 2));
+    boltC.width = Math.round(canvas.width / 2); boltC.height = Math.round(canvas.height / 2);
     paintText();
   };
 
@@ -226,18 +252,33 @@ function start(canvas) {
     gl.uniform1i(u.uVelocity, tex(0, vel.read.t)); gl.uniform1i(u.uSource, tex(1, dye.read.t)); gl.uniform1f(u.dissipation, 0.998); blit(dye.write); dye.swap();
   };
 
-  // four invisible emitters pour glass along slow paths above the headline, in pulses, so it forms ribbons that break into drops
-  const emitters = [0, 1, 2, 3].map((i) => ({ ph: i * 1.7 + 0.4, last: null }));
-  const emit = (t) => emitters.forEach((e, i) => {
-    const x = 0.5 + 0.4 * Math.sin(t * (0.19 + i * 0.06) + e.ph), y = 0.62 + 0.27 * Math.sin(t * (0.15 + i * 0.045) + e.ph * 1.7);
-    if (e.last) {
-      const pulse = Math.max(0, Math.sin(t * (0.55 + i * 0.12) + e.ph)) ** 2;
-      splat(x, y, (x - e.last[0]) * 1300, (y - e.last[1]) * 1300, 0.45 * pulse * Math.min(1, aspect), 0.005);
+  // Procedural, never the same twice: four invisible emitters wander on random smooth-noise paths above the headline,
+  // switching on and off at random, each pour a random size; now and then a stray drop lands somewhere.
+  const rand = Math.random;
+  const wander = () => {                                                  // 1D value noise from a fresh random table
+    const v = Array.from({ length: 256 }, rand);
+    const at = (u) => { const i = Math.floor(u), f = u - i, s = f * f * (3 - 2 * f); return v[i & 255] + (v[(i + 1) & 255] - v[i & 255]) * s; };
+    return (u) => Math.tanh((at(u) * 0.6 + at(u * 1.7 + 91) * 0.4 - 0.5) * 3);   // soft-limited, so it never parks at an edge
+  };
+  const emitters = Array.from({ length: 4 }, () => ({ wx: wander(), wy: wander(), speed: 0.16 + rand() * 0.16, on: rand() < 0.5, until: rand() * 3, env: 0, size: 1, last: null }));
+  let nextDrop = 2 + rand() * 4;
+  const emit = (t, dt) => {
+    emitters.forEach((e) => {
+      const u = t * e.speed, x = 0.5 + 0.45 * e.wx(u), y = 0.64 + 0.3 * e.wy(u);
+      if (t > e.until) { e.on = !e.on; e.until = t + (e.on ? 0.6 + rand() * 2 : 1.5 + rand() * 5); e.size = 0.5 + rand() * 0.5; }
+      e.env += ((e.on ? 1 : 0) - e.env) * Math.min(1, dt * 2.5);           // pours fade in and out
+      if (e.last && e.env > 0.01) splat(x, y, (x - e.last[0]) * 1300, (y - e.last[1]) * 1300, 0.38 * e.env * Math.min(1, aspect), 0.005 * e.size);
+      e.last = [x, y];
+    });
+    if (t > nextDrop) {
+      const a = rand() * 6.2832, f = 140 + rand() * 260;
+      splat(0.1 + rand() * 0.8, 0.45 + rand() * 0.5, Math.cos(a) * f, Math.sin(a) * f, 0.25 + rand() * 0.35, 0.002 + rand() * 0.003);
+      nextDrop = t + 2.5 + rand() * 6;
     }
-    e.last = [x, y];
-  });
+  };
 
-  let mouse = null, raf = 0, t = 0, flash = 0, nextFlash = 4, frame = 0;
+  let mouse = null, raf = 0, t = 0, flash = 0, flashAt = [0.72, 0.78], nextFlash = 4, frame = 0;
+  const t0 = rand() * 600;                                                  // the storm starts somewhere new each visit
   const host = canvas.closest('[data-liquid-host]') ?? canvas.parentElement;
   host.addEventListener('pointermove', (e) => {
     const r = canvas.getBoundingClientRect();
@@ -249,11 +290,18 @@ function start(canvas) {
     mouse = m;
   }, { passive: true });
   host.addEventListener('pointerleave', () => { mouse = null; });
+  host.addEventListener('pointerdown', (e) => {                           // a click strikes: lightning through the glass
+    if (still) return;
+    const r = canvas.getBoundingClientRect();
+    boltAt = [(e.clientX - r.left) / r.width, 1 - (e.clientY - r.top) / r.height];
+    splat(boltAt[0], boltAt[1], 0, 0, 0.7, 0.004);                       // a fresh puff of glass to catch it
+    bolt = 1; boltRedraw = 0; flash = 1; flashAt = [boltAt[0], boltAt[1]];
+  });
 
   const drawStorm = () => {
     const u = use('storm');
-    gl.uniform2fv(u.texel, storm.texel); gl.uniform1f(u.aspect, aspect); gl.uniform1f(u.time, t);
-    gl.uniform1f(u.flash, flash * (0.6 + 0.4 * Math.sin(t * 38)));
+    gl.uniform2fv(u.texel, storm.texel); gl.uniform1f(u.aspect, aspect); gl.uniform1f(u.time, t + t0);
+    gl.uniform1f(u.flash, flash * (0.6 + 0.4 * Math.sin(t * 38))); gl.uniform2fv(u.flashAt, flashAt);
     blit(storm);
   };
   const display = () => {
@@ -262,18 +310,22 @@ function start(canvas) {
     gl.uniform2fv(u.texel, soft.texel);
     gl.uniform1i(u.uTexture, tex(0, dye.read.t)); gl.uniform2f(u.dir, soft.texel[0] * k, 0); blit(soft.write); soft.swap();
     gl.uniform1i(u.uTexture, tex(0, soft.read.t)); gl.uniform2f(u.dir, 0, soft.texel[1] * k); blit(soft.write); soft.swap();
+    gl.uniform1i(u.uTexture, tex(0, soft.read.t)); gl.uniform2f(u.dir, soft.texel[0] * k, 0); blit(wide.write); wide.swap();   // wider still, for the surface
+    gl.uniform1i(u.uTexture, tex(0, wide.read.t)); gl.uniform2f(u.dir, 0, soft.texel[1] * k); blit(wide.write); wide.swap();
     u = use('display');
     gl.uniform2fv(u.texel, dye.texel); gl.uniform2fv(u.softTexel, soft.texel);
-    gl.uniform1i(u.uDye, tex(0, dye.read.t)); gl.uniform1i(u.uSoft, tex(3, soft.read.t)); gl.uniform1i(u.uStorm, tex(1, storm.t));
+    gl.uniform1i(u.uSoft, tex(3, soft.read.t)); gl.uniform1i(u.uWide, tex(0, wide.read.t)); gl.uniform1i(u.uStorm, tex(1, storm.t));
     if (text) gl.uniform1i(u.uText, tex(2, textTex));
     gl.uniform1f(u.hasText, text ? 1 : 0);
+    gl.uniform1f(u.bolt, bolt * (0.7 + 0.3 * Math.random())); if (bolt > 0) gl.uniform1i(u.uBolt, tex(4, boltTex));
     blit(null);
   };
   const tick = (dt) => {
     t += dt;
-    emit(t);
+    emit(t, dt);
     step(dt);
-    if (t > nextFlash) { flash = 1; nextFlash = t + 6 + Math.random() * 10; }
+    if (t > nextFlash) { flash = 1; flashAt = [0.15 + Math.random() * 0.7, 0.6 + Math.random() * 0.35]; nextFlash = t + 6 + Math.random() * 10; }
+    if (bolt > 0) { bolt = Math.max(0, bolt - dt * 1.7); if ((boltRedraw -= dt) <= 0 && bolt > 0.25) { drawBolts(); boltRedraw = 0.07; } }   // flicker, then fade
     flash *= 0.9;
     if (frame++ % 2 === 0 || flash > 0.05) drawStorm();
   };
