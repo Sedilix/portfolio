@@ -181,6 +181,15 @@ const favicon = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www
     </div>
   </section>
 
+  <!-- Liquid glass against a storm: the line is painted into the clouds so the glass bends it (src/hero/liquid-storm.js) -->
+  <section class="liquid-band" data-liquid-host aria-labelledby="band-line">
+    <canvas data-liquid data-text={(site.intro ?? '').replace(/, /, ',|')} aria-hidden="true"></canvas>
+    <div class="lb-copy">
+      <p class="lb-kicker">REAL LIQUID GLASS · MOVE TO DISTURB</p>
+      <p id="band-line" class="lb-line">{site.intro}</p>
+    </div>
+  </section>
+
   <main class="wrap">
     {site.summary && (
       <section class="about reveal" id="about">
@@ -409,7 +418,8 @@ const favicon = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www
         )}
       </section>
     )}
-    <section id="contact" class="section contact reveal">
+    <section id="contact" class="section contact reveal" data-liquid-host>
+      <canvas class="contact-liquid" data-liquid aria-hidden="true"></canvas>
       <div class="sec-head">
         <span class="sec-num">07</span>
         <div>
@@ -446,6 +456,7 @@ const favicon = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www
     import '../hero/badge.js';
     import '../hero/liquid-nav.js';
     import '../hero/vu-meter.js';
+    import '../hero/liquid-storm.js';
 
     // Mouse-tracked warm antique-gold specular sheen on venture cards
     document.querySelectorAll('.glow-card').forEach((card) => {
@@ -531,6 +542,18 @@ const favicon = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www
     .pill-count { display: inline-flex; align-items: center; gap: 2px; margin-left: 6px; padding-left: 8px; border-left: 1px solid rgba(242, 236, 224, .16); font-family: var(--mono); font-size: 11.5px; color: rgba(242, 236, 224, .7); }
     .pill-count button { padding: 6px 9px; border: 0; background: none; font: inherit; font-size: 15px; cursor: pointer; }
     .pill-cv { font-family: var(--mono); font-size: 11.5px; color: var(--gold) !important; }
+
+    /* Liquid glass against a storm */
+    .liquid-band { position: relative; height: 84vh; min-height: 520px; overflow: hidden; background: radial-gradient(120% 90% at 70% 30%, #3a3c42, #101216 70%); }
+    .liquid-band canvas, .contact-liquid { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+    .lb-copy { position: absolute; left: 6%; right: 6%; bottom: 9%; }
+    .lb-kicker { margin: 0 0 14px; font-family: var(--mono); font-size: 11px; letter-spacing: .18em; color: rgba(242, 236, 224, .75); }
+    .lb-line { margin: 0; max-width: 18ch; font-family: var(--display); font-size: clamp(2.6rem, 7.6vw, 7rem); line-height: 1.02; text-transform: uppercase; color: #ededed; }
+    .liquid-band.liquid-live .lb-line { color: transparent; }        /* the shader draws it, bent by the glass */
+    .contact { position: relative; isolation: isolate; }
+    .contact-liquid { left: calc(50% - 50vw); width: 100vw; z-index: -1; opacity: .9; }
+    .contact::before { content: ''; position: absolute; inset: 0 calc(50% - 50vw); z-index: -1; pointer-events: none;
+      background: linear-gradient(90deg, rgba(8, 11, 16, .78), rgba(8, 11, 16, .35) 55%, rgba(8, 11, 16, .15)); }
 
     /* Contact, with the booking calendar */
     .contact-grid { display: grid; grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr); gap: clamp(24px, 4vw, 56px); align-items: start; }
