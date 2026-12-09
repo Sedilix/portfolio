@@ -4,6 +4,8 @@
 // by how it bends the storm behind it, by sharp white highlights, and by a faint colour fringe at its edges.
 // Plain WebGL2, no library. Any <canvas data-liquid> gets one; data-text paints that line into the storm so the
 // glass bends it. Renders only on screen. Reduced motion: the simulation runs ahead silently and one frame is drawn.
+import { lightning, thunder } from './lightning.js';
+
 const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 const BASE = `#version 300 es
@@ -92,6 +94,7 @@ const SHADERS = {
   display: `uniform sampler2D uDye, uSoft, uStorm, uText, uBolt; uniform vec2 softTexel; uniform float hasText, bolt;
     vec3 behind(vec2 uv) {
       vec3 c = texture(uStorm, uv).rgb;
+      if (bolt > 0.) c += texture(uBolt, vec2(uv.x, 1. - uv.y)).rgb * 1.4;   // lightning, in the sky behind the glass
       return hasText > .5 ? mix(c, vec3(.92), texture(uText, vec2(uv.x, 1. - uv.y)).a) : c;
     }
     const float TH = .14;
@@ -121,7 +124,7 @@ const SHADERS = {
         vec3 h1 = normalize(vec3(-.55, .8, 1.2)), h2 = normalize(vec3(.7, -.4, 1.3));
         float spec = smoothstep(.97, .992, dot(n, h1)) * 1.1 + smoothstep(.975, .995, dot(n, h2)) * .5;
         glass += spec;
-        if (bolt > 0.) glass += texture(uBolt, vec2(vUv.x - off.x * .6, 1. - vUv.y + off.y * .6)).a * bolt * vec3(.78, .87, 1.) * 1.9;   // lightning caught in the glass
+        if (bolt > 0.) glass += texture(uBolt, vec2(vUv.x, 1. - vUv.y)).rgb * .35;   // the glass catches its light
         col = mix(col, glass, mask);
       }
       vec2 v = vUv - .5;
@@ -189,28 +192,15 @@ function start(canvas) {
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, c);
   };
 
-  // lightning: branching bolts drawn on a small 2D canvas, shown only inside the glass
-  const boltC = document.createElement('canvas'), bx = boltC.getContext('2d'), boltTex = gl.createTexture();
-  let bolt = 0, boltAt = null, boltRedraw = 0;
-  const branch = (x, y, a, len, w, depth) => {
-    const steps = 16, l = len / steps, pts = [[x, y]];
-    for (let i = 0; i < steps; i++) {
-      a += (Math.random() - 0.5) * 1.1; x += Math.cos(a) * l; y += Math.sin(a) * l; pts.push([x, y]);
-      if (depth < 3 && Math.random() < 0.13) branch(x, y, a + (Math.random() - 0.5) * 1.8, len * (0.25 + Math.random() * 0.4), w * 0.6, depth + 1);
-    }
-    for (const [width, alpha] of [[w * 7, 0.12], [w * 2.6, 0.35], [w, 1]]) {   // glow, halo, core
-      bx.globalAlpha = alpha; bx.lineWidth = width; bx.beginPath();
-      pts.forEach(([px, py], i) => (i ? bx.lineTo(px, py) : bx.moveTo(px, py))); bx.stroke();
-    }
-  };
-  const drawBolts = () => {
-    const W = boltC.width, H = boltC.height, x = boltAt[0] * W, y = (1 - boltAt[1]) * H;
-    bx.clearRect(0, 0, W, H); bx.strokeStyle = '#fff'; bx.lineCap = bx.lineJoin = 'round';
-    const n = 5 + Math.floor(Math.random() * 4), a0 = Math.random() * 6.2832;
-    for (let i = 0; i < n; i++) branch(x, y, a0 + (i / n) * 6.2832 + (Math.random() - 0.5) * 0.6, Math.hypot(W, H) * (0.14 + Math.random() * 0.22), Math.max(1.4, W / 900), 0);
+  // lightning: a real-time stepped-leader simulation (./lightning.js), uploaded as a texture while a flash lives
+  const sky = lightning(), boom = thunder(), boltTex = gl.createTexture();
+  let bolt = 0, shake = 0;
+  const uploadBolt = () => {
     tex(4, boltTex);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, boltC);
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);              // additive light: keep the colour as emitted
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, sky.canvas);
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
   };
 
   let vel, dye, soft, pressure, div, curlF, storm, aspect = 1;
@@ -224,7 +214,7 @@ function start(canvas) {
     vel = pair(sw, sh); pressure = pair(sw, sh); div = fbo(sw, sh); curlF = fbo(sw, sh);
     dye = pair(dw, dh); soft = pair(Math.round(dw / 2), Math.round(dh / 2));
     storm = fbo(canvas.width, canvas.height);
-    boltC.width = canvas.width; boltC.height = canvas.height;                // full device resolution, never upscaled
+    sky.resize(canvas.clientWidth, canvas.clientHeight, canvas.width);    // full device resolution, never upscaled
     paintText();
   };
 
@@ -283,13 +273,43 @@ function start(canvas) {
     mouse = m;
   }, { passive: true });
   host.addEventListener('pointerleave', () => { mouse = null; });
-  host.addEventListener('pointerdown', (e) => {                           // a click strikes: lightning through the glass
-    if (still) return;
-    const r = canvas.getBoundingClientRect();
-    boltAt = [(e.clientX - r.left) / r.width, 1 - (e.clientY - r.top) / r.height];
-    splat(boltAt[0], boltAt[1], 0, 0, 0.7, 0.004);                       // a fresh puff of glass to catch it
-    bolt = 1; boltRedraw = 0; flash = 1; flashAt = [boltAt[0], boltAt[1]];
+  host.addEventListener('pointerdown', (e) => {                           // a click: lightning strikes there
+    if (still || e.target.closest('[data-knob], a, button, input, iframe')) return;
+    const r = canvas.getBoundingClientRect(), u = (e.clientX - r.left) / r.width, v = 1 - (e.clientY - r.top) / r.height;
+    sky.strike(u, v).onStroke = (s) => {
+      boom.play(u * 2 - 1, s.strokes);
+      shake = 1;
+      for (let i = 0; i < 8; i++) { const a = i * 0.785; splat(u, v, Math.cos(a) * 700, Math.sin(a) * 700, 0, 0.0025); }   // the shock pushes the glass
+    };
   });
+
+  // the thunder volume knob, if the page has one: drag up/down, scroll, or arrow keys
+  const knob = host.querySelector('[data-knob]');
+  if (knob) {
+    const fill = knob.querySelector('[data-knob-fill]'), label = knob.querySelector('[data-knob-val]');
+    let vol = 0.5;
+    try { const saved = localStorage.getItem('thunder-volume'); if (saved !== null) vol = +saved; } catch {}
+    const set = (v) => {
+      vol = Math.round(Math.max(0, Math.min(1, v)) * 100) / 100;
+      knob.style.setProperty('--v', vol); knob.setAttribute('aria-valuenow', String(Math.round(vol * 100)));
+      knob.setAttribute('aria-valuetext', vol ? `${Math.round(vol * 100)}%` : 'muted');
+      fill.setAttribute('stroke-dasharray', `${(207.3 * vol).toFixed(1)} 276.5`);
+      label.textContent = vol ? String(Math.round(vol * 100)) : 'OFF';
+      boom.setVolume(vol);
+      try { localStorage.setItem('thunder-volume', String(vol)); } catch {}
+    };
+    let drag = null;
+    knob.addEventListener('pointerdown', (e) => { e.stopPropagation(); knob.setPointerCapture(e.pointerId); drag = { y: e.clientY, v: vol }; });
+    knob.addEventListener('pointermove', (e) => { if (drag) set(drag.v + (drag.y - e.clientY) / 160); });
+    knob.addEventListener('pointerup', () => { drag = null; });
+    knob.addEventListener('wheel', (e) => { e.preventDefault(); set(vol - Math.sign(e.deltaY) * 0.05); }, { passive: false });
+    knob.addEventListener('keydown', (e) => {
+      const step = { ArrowUp: 0.05, ArrowRight: 0.05, ArrowDown: -0.05, ArrowLeft: -0.05, PageUp: 0.2, PageDown: -0.2 }[e.key];
+      if (step) { e.preventDefault(); set(vol + step); }
+      if (e.key === 'Home') set(0); if (e.key === 'End') set(1);
+    });
+    set(vol);
+  }
 
   const drawStorm = () => {
     const u = use('storm');
@@ -308,7 +328,7 @@ function start(canvas) {
     gl.uniform1i(u.uDye, tex(0, dye.read.t)); gl.uniform1i(u.uSoft, tex(3, soft.read.t)); gl.uniform1i(u.uStorm, tex(1, storm.t));
     if (text) gl.uniform1i(u.uText, tex(2, textTex));
     gl.uniform1f(u.hasText, text ? 1 : 0);
-    gl.uniform1f(u.bolt, bolt * (0.7 + 0.3 * Math.random())); if (bolt > 0) gl.uniform1i(u.uBolt, tex(4, boltTex));
+    gl.uniform1f(u.bolt, bolt); if (bolt > 0) gl.uniform1i(u.uBolt, tex(4, boltTex));
     blit(null);
   };
   const tick = (dt) => {
@@ -316,7 +336,13 @@ function start(canvas) {
     emit(t);
     step(dt);
     if (t > nextFlash) { flash = 1; flashAt = [0.15 + Math.random() * 0.7, 0.6 + Math.random() * 0.35]; nextFlash = t + 6 + Math.random() * 10; }
-    if (bolt > 0) { bolt = Math.max(0, bolt - dt * 1.7); if ((boltRedraw -= dt) <= 0 && bolt > 0.25) { drawBolts(); boltRedraw = 0.07; } }   // flicker, then fade
+    if (sky.active || bolt) {
+      const r = sky.draw(dt);
+      uploadBolt(); bolt = r.active ? 1 : 0;
+      if (r.flashAt) { flash = Math.max(flash, r.flash); flashAt = r.flashAt; }  // the strike lights the clouds from inside
+    }
+    if (shake > 0.01) { shake *= 0.82; canvas.style.transform = `translate(${(Math.random() - 0.5) * 6 * shake}px, ${(Math.random() - 0.5) * 6 * shake}px)`; }
+    else if (shake) { shake = 0; canvas.style.transform = ''; }
     flash *= 0.9;
     if (frame++ % 2 === 0 || flash > 0.05) drawStorm();
   };

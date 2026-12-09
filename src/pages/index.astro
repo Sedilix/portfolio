@@ -185,8 +185,16 @@ const favicon = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www
   <!-- Liquid glass against a storm: the line is painted into the clouds so the glass bends it (src/hero/liquid-storm.js) -->
   <section class="liquid-band" data-liquid-host aria-labelledby="band-line">
     <canvas data-liquid data-text="I love Liquid, Glass|and Visual FX...|and building ideas" aria-hidden="true"></canvas>
+    <div class="lb-knob" data-knob role="slider" tabindex="0" aria-label="Thunder volume" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50">
+      <svg viewBox="0 0 100 100" aria-hidden="true">
+        <circle cx="50" cy="50" r="44" transform="rotate(135 50 50)" class="knob-track" stroke-dasharray="207.3 276.5" />
+        <circle cx="50" cy="50" r="44" transform="rotate(135 50 50)" class="knob-fill" data-knob-fill stroke-dasharray="103.7 276.5" />
+      </svg>
+      <span class="knob-cap" aria-hidden="true"><i></i></span>
+      <span class="knob-label" aria-hidden="true">THUNDER <b data-knob-val>50</b></span>
+    </div>
     <div class="lb-copy">
-      <p class="lb-kicker">REAL LIQUID GLASS · MOVE TO DISTURB</p>
+      <p class="lb-kicker">REAL LIQUID GLASS · MOVE TO DISTURB · CLICK FOR LIGHTNING</p>
       <p id="band-line" class="lb-line">I love Liquid, Glass and Visual FX...and building ideas</p>
     </div>
   </section>
@@ -561,6 +569,23 @@ const favicon = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www
     .lb-kicker { margin: 0 0 14px; font-family: var(--mono); font-size: 11px; letter-spacing: .18em; color: rgba(242, 236, 224, .75); }
     .lb-line { margin: 0; max-width: 18ch; font-family: var(--display); font-size: clamp(2.6rem, 7.6vw, 7rem); line-height: 1.02; text-transform: uppercase; color: #ededed; }
     .liquid-band.liquid-live .lb-line { color: transparent; }        /* the shader draws it, bent by the glass */
+    .lb-knob { --v: .5; display: none; position: absolute; z-index: 2; right: 4%; top: 50%; width: 84px; height: 84px; transform: translateY(-50%); cursor: ns-resize; touch-action: none; border-radius: 50%; }
+    .liquid-band.liquid-live .lb-knob { display: block; }
+    .lb-knob svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+    .knob-track, .knob-fill { fill: none; stroke-width: 3; stroke-linecap: round; }
+    .knob-track { stroke: rgba(242, 236, 224, .16); }
+    .knob-fill { stroke: #c4ccff; filter: drop-shadow(0 0 4px rgba(170, 180, 255, .8)); }
+    .knob-cap {
+      position: absolute; inset: 14px; border-radius: 50%;
+      background: radial-gradient(circle at 35% 30%, #5a5e68, #23252b 55%, #121317);
+      box-shadow: 0 10px 24px rgba(0, 0, 0, .55), inset 0 1px 1px rgba(255, 255, 255, .22), inset 0 -2px 4px rgba(0, 0, 0, .6);
+      transform: rotate(calc(-135deg + var(--v) * 270deg));
+    }
+    .knob-cap i { position: absolute; left: 50%; top: 7px; width: 3px; height: 12px; margin-left: -1.5px; border-radius: 2px; background: #e8ebff; box-shadow: 0 0 6px rgba(190, 200, 255, .9); }
+    .knob-label { position: absolute; left: 50%; top: calc(100% + 10px); transform: translateX(-50%); white-space: nowrap; font: 600 10px/1 var(--mono); letter-spacing: .18em; color: rgba(242, 236, 224, .7); }
+    .knob-label b { color: #e8ebff; font-weight: 700; margin-left: 4px; }
+    .lb-knob:focus-visible { outline: 2px solid #c4ccff; outline-offset: 6px; }
+    @media (max-width: 720px) { .lb-knob { width: 64px; height: 64px; top: 16%; right: 5%; } .knob-cap { inset: 11px; } }
     .contact { position: relative; isolation: isolate; }
     .contact-liquid { left: calc(50% - 50vw); width: 100vw; z-index: -1; opacity: .9; }
     .contact::before { content: ''; position: absolute; inset: 0 calc(50% - 50vw); z-index: -1; pointer-events: none;
