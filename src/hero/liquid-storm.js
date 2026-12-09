@@ -110,7 +110,7 @@ const SHADERS = {
         vec2 g = vec2(H(vUv + vec2(e.x, 0.)) - H(vUv - vec2(e.x, 0.)), H(vUv + vec2(0., e.y)) - H(vUv - vec2(0., e.y)));
         vec3 n = normalize(vec3(-g * 4.5, 1.));
         float slope = 1. - n.z;
-        vec2 off = n.xy * .075;
+        vec2 off = n.xy * .06;
         vec3 refr = vec3(behind(vUv - off).r, behind(vUv - off * 1.07).g, behind(vUv - off * 1.14).b);
         float fres = pow(slope, 1.2);
         vec3 film = .5 + .5 * cos(6.2832 * (slope * 3. + s * .6 + vec3(0., .33, .67)));
@@ -119,7 +119,7 @@ const SHADERS = {
         vec3 R = reflect(vec3(0., 0., -1.), n);
         glass += smoothstep(.55, .9, texture(uStorm, clamp(vUv + R.xy * .35, 0., 1.)).r) * fres * .6;   // the storm, reflected
         vec3 h1 = normalize(vec3(-.55, .8, 1.2)), h2 = normalize(vec3(.7, -.4, 1.3));
-        float spec = smoothstep(.96, .99, dot(n, h1)) * 1.1 + smoothstep(.975, .995, dot(n, h2)) * .5;
+        float spec = smoothstep(.97, .992, dot(n, h1)) * 1.1 + smoothstep(.975, .995, dot(n, h2)) * .5;
         glass += spec;
         col = mix(col, glass, mask);
       }
@@ -214,14 +214,14 @@ function start(canvas) {
   const step = (dt) => {
     let u = use('curl'); gl.uniform2fv(u.texel, vel.texel); gl.uniform1i(u.uVelocity, tex(0, vel.read.t)); blit(curlF);
     u = use('vorticity'); gl.uniform2fv(u.texel, vel.texel); gl.uniform1i(u.uVelocity, tex(0, vel.read.t)); gl.uniform1i(u.uCurl, tex(1, curlF.t));
-    gl.uniform1f(u.curl, 4); gl.uniform1f(u.dt, dt); blit(vel.write); vel.swap();
+    gl.uniform1f(u.curl, 8); gl.uniform1f(u.dt, dt); blit(vel.write); vel.swap();
     u = use('divergence'); gl.uniform2fv(u.texel, vel.texel); gl.uniform1i(u.uVelocity, tex(0, vel.read.t)); blit(div);
     u = use('fade'); gl.uniform1i(u.uTexture, tex(0, pressure.read.t)); gl.uniform1f(u.value, 0.8); blit(pressure.write); pressure.swap();
     u = use('pressure'); gl.uniform2fv(u.texel, vel.texel); gl.uniform1i(u.uDivergence, tex(0, div.t));
     for (let i = 0; i < 20; i++) { gl.uniform1i(u.uPressure, tex(1, pressure.read.t)); blit(pressure.write); pressure.swap(); }
     u = use('gradient'); gl.uniform2fv(u.texel, vel.texel); gl.uniform1i(u.uPressure, tex(0, pressure.read.t)); gl.uniform1i(u.uVelocity, tex(1, vel.read.t)); blit(vel.write); vel.swap();
     u = use('advect'); gl.uniform2fv(u.texel, vel.texel); gl.uniform2fv(u.velTexel, vel.texel); gl.uniform1f(u.dt, dt);
-    gl.uniform1i(u.uVelocity, tex(0, vel.read.t)); gl.uniform1i(u.uSource, tex(1, vel.read.t)); gl.uniform1f(u.dissipation, 0.992); blit(vel.write); vel.swap();
+    gl.uniform1i(u.uVelocity, tex(0, vel.read.t)); gl.uniform1i(u.uSource, tex(1, vel.read.t)); gl.uniform1f(u.dissipation, 0.997); blit(vel.write); vel.swap();
     gl.uniform2fv(u.texel, dye.texel);
     gl.uniform1i(u.uVelocity, tex(0, vel.read.t)); gl.uniform1i(u.uSource, tex(1, dye.read.t)); gl.uniform1f(u.dissipation, 0.998); blit(dye.write); dye.swap();
   };
@@ -232,7 +232,7 @@ function start(canvas) {
     const x = 0.5 + 0.4 * Math.sin(t * (0.19 + i * 0.06) + e.ph), y = 0.62 + 0.27 * Math.sin(t * (0.15 + i * 0.045) + e.ph * 1.7);
     if (e.last) {
       const pulse = Math.max(0, Math.sin(t * (0.55 + i * 0.12) + e.ph)) ** 2;
-      splat(x, y, (x - e.last[0]) * 900, (y - e.last[1]) * 900, 0.5 * pulse * Math.min(1, aspect), 0.007);
+      splat(x, y, (x - e.last[0]) * 1300, (y - e.last[1]) * 1300, 0.45 * pulse * Math.min(1, aspect), 0.005);
     }
     e.last = [x, y];
   });
@@ -244,7 +244,7 @@ function start(canvas) {
     const m = [(e.clientX - r.left) / r.width, 1 - (e.clientY - r.top) / r.height];
     if (mouse) {
       const dx = m[0] - mouse[0], dy = m[1] - mouse[1];
-      if (dx || dy) splat(m[0], m[1], dx * 3200, dy * 3200, Math.min(0.4, Math.hypot(dx, dy) * 14), 0.0032);
+      if (dx || dy) splat(m[0], m[1], dx * 4200, dy * 4200, Math.min(0.4, Math.hypot(dx, dy) * 14), 0.0032);
     }
     mouse = m;
   }, { passive: true });
@@ -258,7 +258,7 @@ function start(canvas) {
   };
   const display = () => {
     let u = use('blur');
-    const k = 3.6;                                                        // blur spread, in soft-field texels
+    const k = 3.0;                                                        // blur spread, in soft-field texels
     gl.uniform2fv(u.texel, soft.texel);
     gl.uniform1i(u.uTexture, tex(0, dye.read.t)); gl.uniform2f(u.dir, soft.texel[0] * k, 0); blit(soft.write); soft.swap();
     gl.uniform1i(u.uTexture, tex(0, soft.read.t)); gl.uniform2f(u.dir, 0, soft.texel[1] * k); blit(soft.write); soft.swap();
