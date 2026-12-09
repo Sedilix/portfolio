@@ -1,0 +1,182 @@
+---
+// Builds as a walk down a five-foot way: a Peranakan shophouse arcade drawn in CSS 3D.
+// Scrolling walks you along it; each build hangs on the wall as a lit shopfront panel.
+// Clicking one opens that build in the carousel below. Reduced motion: hidden (the carousel stays).
+import { base } from '../lib.js';
+
+const { projects = [] } = Astro.props;
+const GAP = 560;
+---
+<div class="arcade" data-arcade style={`--n: ${projects.length}`}>
+  <div class="arcade-stage">
+    <div class="arcade-world" data-world>
+      <div class="plane floor" style={`--len: ${(projects.length + 2) * GAP + 600}px`}></div>
+      <div class="plane ceiling" style={`--len: ${(projects.length + 2) * GAP + 600}px`}></div>
+      <div class="plane wall left" style={`--len: ${(projects.length + 2) * GAP + 600}px`}></div>
+      <div class="plane wall right" style={`--len: ${(projects.length + 2) * GAP + 600}px`}></div>
+      {Array.from({ length: projects.length + 2 }, (_, i) => (
+        <span class="lantern" style={`--z: ${-(i + 0.5) * GAP}px`} aria-hidden="true"></span>
+      ))}
+      {projects.map((p, i) => (
+        <button
+          type="button"
+          class:list={['shopfront', i % 2 ? 'on-right' : 'on-left']}
+          style={`--z: ${-(i + 1) * GAP}px`}
+          data-goto={i}
+        >
+          <span class="sf-sign">
+            <span class="sf-num">{String(i + 1).padStart(2, '0')}</span>
+            {p.status === 'wip' && <span class="sf-wip">WIP</span>}
+          </span>
+          {p.logo && <img class="sf-logo" src={`${base}${p.logo}`} alt="" loading="lazy" />}
+          <span class="sf-title">{p.title}</span>
+          <span class="sf-tagline">{p.tagline}</span>
+          <span class="sf-enter">Step inside →</span>
+        </button>
+      ))}
+      <a class="arcade-end" href="#builds-detail" style={`--z: ${-(projects.length + 1.4) * GAP}px`}>
+        <span>End of the arcade</span>
+        <strong>See every build ↓</strong>
+      </a>
+    </div>
+    <p class="arcade-hint" aria-hidden="true">Scroll to walk the five-foot way · click a shopfront to step inside</p>
+  </div>
+</div>
+
+<script>
+  const arcade = document.querySelector('[data-arcade]');
+  const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (arcade && !still) {
+    const world = arcade.querySelector('[data-world]');
+    const fronts = [...arcade.querySelectorAll('.shopfront')];
+    const GAP = 560, n = fronts.length, length = (n + 0.9) * GAP;
+    let target = 0, walk = 0, raf = 0;
+
+    const progress = () => {
+      const r = arcade.getBoundingClientRect();
+      return Math.min(1, Math.max(0, -r.top / (r.height - innerHeight)));
+    };
+    const draw = () => {
+      walk += (target - walk) * 0.12;
+      world.style.setProperty('--walk', `${walk.toFixed(1)}px`);
+      fronts.forEach((f, i) => {
+        const dist = (i + 1) * GAP - walk;                 // how far ahead this shopfront is
+        f.style.opacity = String(Math.max(0, Math.min(1, 1.25 - dist / 2600)) * (dist < -380 ? 0 : 1));
+        f.classList.toggle('near', dist > 120 && dist < 900);
+      });
+      raf = Math.abs(target - walk) > 0.5 ? requestAnimationFrame(draw) : 0;
+    };
+    const onScroll = () => { target = progress() * length; if (!raf) raf = requestAnimationFrame(draw); };
+    addEventListener('scroll', onScroll, { passive: true });
+    addEventListener('resize', onScroll);
+    onScroll();
+
+    // open a build: select it in the carousel and go there
+    fronts.forEach((f) => f.addEventListener('click', () => {
+      document.querySelector(`[data-carousel] [data-slide="${f.dataset.goto}"]`)?.click();
+      document.getElementById('builds-detail')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }));
+    // keyboard: tabbing to a shopfront walks you up to it
+    fronts.forEach((f, i) => f.addEventListener('focus', () => {
+      const r = arcade.getBoundingClientRect();
+      const p = Math.max(0, ((i + 1) * GAP - 520) / length);
+      scrollTo({ top: scrollY + r.top + p * (r.height - innerHeight), behavior: 'instant' });
+    }));
+  }
+</script>
+
+<style>
+  .arcade {
+    position: relative; height: calc(100vh + var(--n) * 62vh);
+    width: 100vw; margin-left: calc(50% - 50vw); margin-top: 8px;
+  }
+  .arcade-stage {
+    position: sticky; top: 0; height: 100vh; overflow: hidden;
+    perspective: 820px; perspective-origin: 50% 46%;
+    background: radial-gradient(60% 50% at 50% 46%, #141a26, #080b10 75%);
+  }
+  .arcade-stage::after {                                    /* distance fog */
+    content: ''; position: absolute; inset: 0; pointer-events: none;
+    background: radial-gradient(18% 22% at 50% 46%, rgba(8, 11, 16, .92), rgba(8, 11, 16, 0) 70%);
+  }
+  .arcade-world {
+    position: absolute; left: 50%; top: 46%; width: 0; height: 0;
+    transform-style: preserve-3d; transform: translateZ(var(--walk, 0px));
+  }
+  .plane { position: absolute; transform-origin: 0 0; backface-visibility: visible; }
+  /* floor: Peranakan tiles in the arcade's shade */
+  .floor {
+    width: 600px; height: var(--len);
+    transform: translate3d(-300px, 230px, 400px) rotateX(-90deg);
+    background:
+      linear-gradient(rgba(8, 11, 16, 0), rgba(8, 11, 16, .35)),
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' fill='%23141a24'/%3E%3Cpath d='M20 4L24 16L36 20L24 24L20 36L16 24L4 20L16 16Z' fill='%232c4f6e'/%3E%3Ccircle cx='20' cy='20' r='3.5' fill='%23b0533f'/%3E%3Cpath d='M0 0h8a8 8 0 0 1-8 8zM40 0v8a8 8 0 0 1-8-8zM0 40v-8a8 8 0 0 1 8 8zM40 40h-8a8 8 0 0 1 8-8z' fill='%23356b58'/%3E%3Cpath d='M0 0H40V40' fill='none' stroke='%23d6b479' stroke-opacity='.25'/%3E%3C/svg%3E") 0 0 / 60px 60px;
+  }
+  /* ceiling: dark timber with gold-lined beams every bay */
+  .ceiling {
+    width: 600px; height: var(--len);
+    transform: translate3d(-300px, -230px, 400px) rotateX(-90deg);
+    background: repeating-linear-gradient(180deg, #0b0f16 0 520px, #2a2418 520px 540px, #0b0f16 540px 560px);
+  }
+  /* walls: plaster with a gold-capped pilaster and an arch for every bay */
+  .wall {
+    width: var(--len); height: 460px;
+    background:
+      radial-gradient(118px 160px at 280px 100%, rgba(255, 190, 120, .34), rgba(150, 80, 40, .22) 55%, rgba(40, 22, 14, .9) 96%, rgba(214, 180, 121, .6) 97.5%, transparent 99%) 0 0 / 560px 100% repeat-x,  /* lit shop doorways */
+      repeating-linear-gradient(90deg, #121722 0 500px, #1c2230 500px 506px, #2a2f3e 506px 548px, #d6b479 548px 550px, #121722 550px 560px);
+    box-shadow: inset 0 22px 0 #0b0f16, inset 0 26px 0 rgba(214, 180, 121, .35);
+  }
+  .wall.left { transform: translate3d(-300px, -230px, 400px) rotateY(90deg); }
+  .wall.right { transform: translate3d(300px, -230px, 400px) rotateY(90deg); }
+  .lantern {
+    position: absolute; width: 34px; height: 44px; margin: -22px 0 0 -17px; border-radius: 50%;
+    transform: translate3d(0, -170px, var(--z));
+    background: radial-gradient(circle at 45% 40%, #ffb07a, #c43c2e 55%, #5e1712);
+    box-shadow: 0 0 40px 14px rgba(196, 60, 46, .35);
+  }
+  .shopfront {
+    position: absolute; width: 330px; height: 250px; padding: 22px 24px; text-align: left; cursor: pointer;
+    display: flex; flex-direction: column; gap: 8px; color: #f2ece0; font: inherit;
+    background: linear-gradient(160deg, #1b2130, #0d1118);
+    border: 1px solid rgba(214, 180, 121, .55); border-radius: 4px;
+    box-shadow: inset 0 0 0 5px #0d1118, inset 0 0 0 6px rgba(214, 180, 121, .3), 0 30px 60px rgba(0, 0, 0, .55);
+    transition: box-shadow .35s, border-color .35s;
+  }
+  .shopfront.on-left { transform-origin: left center; transform: translate3d(-292px, -125px, var(--z)) rotateY(68deg); }
+  .shopfront.on-right { transform-origin: right center; transform: translate3d(-38px, -125px, var(--z)) rotateY(-68deg); }
+  .shopfront.near, .shopfront:hover, .shopfront:focus-visible {
+    border-color: #d6b479;
+    box-shadow: inset 0 0 0 5px #0d1118, inset 0 0 0 6px rgba(214, 180, 121, .6), 0 0 60px rgba(214, 180, 121, .25), 0 30px 60px rgba(0, 0, 0, .55);
+  }
+  .shopfront:focus-visible { outline: 3px solid #d6b479; outline-offset: 4px; }
+  .sf-sign { display: flex; align-items: center; justify-content: space-between; font-family: var(--mono); font-size: 11px; letter-spacing: .16em; color: #d6b479; }
+  .sf-num { font-family: var(--display); font-size: 18px; }
+  .sf-wip { padding: 2px 7px; border: 1px solid rgba(214, 180, 121, .5); border-radius: 999px; font-size: 10px; }
+  .sf-logo { width: 40px; height: 40px; object-fit: contain; border-radius: 8px; background: #f2ece0; padding: 3px; }
+  .sf-title { font-family: var(--display); font-size: 30px; line-height: 1; letter-spacing: .02em; }
+  .sf-tagline { font-size: 15px; line-height: 1.35; color: rgba(242, 236, 224, .82); }
+  .sf-enter { margin-top: auto; font-family: var(--mono); font-size: 12px; font-weight: 600; color: #d6b479; }
+  .arcade-end {
+    position: absolute; width: 360px; margin-left: -180px; padding: 26px 22px; text-align: center; text-decoration: none;
+    transform: translate3d(0, -110px, var(--z));
+    display: flex; flex-direction: column; gap: 6px; color: #f2ece0;
+    background: radial-gradient(circle at 50% 30%, rgba(214, 180, 121, .25), transparent 70%);
+    border: 1px solid rgba(214, 180, 121, .45); border-radius: 180px 180px 6px 6px;
+  }
+  .arcade-end span { font-family: var(--mono); font-size: 11px; letter-spacing: .16em; color: #d6b479; }
+  .arcade-end strong { font-family: var(--display); font-size: 26px; font-weight: 400; }
+  .arcade-hint {
+    position: absolute; left: 50%; bottom: 112px; transform: translateX(-50%); margin: 0; white-space: nowrap;
+    font-family: var(--mono); font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: rgba(214, 180, 121, .75);
+  }
+  @media (max-width: 720px) {
+    .arcade-stage { perspective: 560px; }
+    .shopfront { width: 250px; height: 220px; padding: 16px 18px; }
+    .shopfront.on-left { transform: translate3d(-292px, -110px, var(--z)) rotateY(62deg); }
+    .shopfront.on-right { transform: translate3d(42px, -110px, var(--z)) rotateY(-62deg); }
+    .sf-title { font-size: 24px; }
+    .arcade-hint { white-space: normal; width: 86vw; text-align: center; bottom: 96px; }
+    .lantern { transform: translate3d(0, -200px, var(--z)) scale(.7); }
+  }
+  @media (prefers-reduced-motion: reduce) { .arcade { display: none; } }
+</style>

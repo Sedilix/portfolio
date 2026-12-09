@@ -2,6 +2,7 @@
 import site from '../data/site.json';
 import { base, span, monthYear } from '../lib.js';
 import BuildsCarousel from '../components/BuildsCarousel.astro';
+import FiveFootWay from '../components/FiveFootWay.astro';
 
 const current = site.projects.filter((p) => !p.archived);
 const past = site.projects.filter((p) => p.archived);
@@ -39,21 +40,20 @@ const favicon = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Rajdhani:wght@400;500;600;700&family=Arya:wght@400;700&family=Anton&display=swap" rel="stylesheet" />
 </head>
 <body class="poster-page">
-  <!-- Minimal sticky top bar that fades in once scrolled past the hero -->
-  <div class="sticky-bar" aria-hidden="true">
-    <div class="wrap sticky-inner">
-      <a href="#top" class="sticky-brand">
-        <span class="sticky-crest">BL</span>
-        <span>{site.name}</span>
-      </a>
-      <nav class="sticky-nav" aria-label="Quick navigation">
-        <a href="#companies">Ventures</a>
-        <a href="#builds">Builds</a>
-        <a href="#experience">Experience</a>
-        <a href={`${base}cv.pdf`} class="nav-cv">CV ↗</a>
-      </nav>
-    </div>
-  </div>
+  <!-- A floating liquid-glass pill, once you are past the hero: where you are, and a step to the next section -->
+  <nav class="pill-nav" aria-label="Sections" data-pill>
+    <a href="#top" class="pill-crest" aria-label="Back to top">BL</a>
+    <a href="#companies" data-sec>Ventures</a>
+    <a href="#builds" data-sec>Builds</a>
+    <a href="#experience" data-sec>Experience</a>
+    <a href="#contact" data-sec>Contact</a>
+    <span class="pill-count">
+      <button type="button" data-step="-1" aria-label="Previous section">‹</button>
+      <span data-count aria-live="polite">01 / 04</span>
+      <button type="button" data-step="1" aria-label="Next section">›</button>
+    </span>
+    <a href={`${base}cv.pdf`} class="pill-cv">CV ↗</a>
+  </nav>
 
   <section id="top" class="hero" aria-labelledby="hero-name">
     <div class="poster-art" style={`background-image: url('${base}art/sg-poster.webp')`} aria-hidden="true"></div>
@@ -246,7 +246,10 @@ const favicon = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www
         </div>
       </div>
 
-      <BuildsCarousel projects={current} />
+      <FiveFootWay projects={current} />
+      <div id="builds-detail">
+        <BuildsCarousel projects={current} />
+      </div>
     </section>
 
     {past.length > 0 && (
@@ -406,6 +409,29 @@ const favicon = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www
         )}
       </section>
     )}
+    <section id="contact" class="section contact reveal">
+      <div class="sec-head">
+        <span class="sec-num">07</span>
+        <div>
+          <p class="sec-kicker">LET&rsquo;S TALK</p>
+          <h2>Contact</h2>
+        </div>
+      </div>
+      <div class="contact-grid">
+        <div class="contact-copy">
+          <p class="contact-lead">Building something, or thinking about it? Pick a time and let&rsquo;s talk it through.</p>
+          <div class="contact-links">
+            {links.filter(([label]) => label !== 'Book a call').map(([label, url]) => <a href={url}>{label} ↗</a>)}
+          </div>
+        </div>
+        {site.booking && (
+          <div class="contact-cal">
+            <iframe src={site.booking} title={`Book a call with ${site.name}`} loading="lazy"></iframe>
+            {site.links?.['Book a call'] && <a class="cal-open" href={site.links['Book a call']}>Open the booking page ↗</a>}
+          </div>
+        )}
+      </div>
+    </section>
   </main>
 
   <footer class="footer">
@@ -430,15 +456,28 @@ const favicon = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www
       });
     });
 
-    // Reveal sticky top bar after scrolling past the hero
+    // The pill nav: shown once past the hero; marks the section you are in; steps to the next or previous one
     const hero = document.querySelector('.hero');
-    const sticky = document.querySelector('.sticky-bar');
-    if (hero && sticky) {
-      new IntersectionObserver(([entry]) => {
-        const show = !entry.isIntersecting;
-        sticky.classList.toggle('visible', show);
-        sticky.setAttribute('aria-hidden', String(!show));
-      }, { threshold: 0.12 }).observe(hero);
+    const pill = document.querySelector('[data-pill]');
+    if (hero && pill) {
+      new IntersectionObserver(([entry]) => pill.classList.toggle('visible', !entry.isIntersecting), { threshold: 0.12 }).observe(hero);
+      const links = [...pill.querySelectorAll('[data-sec]')];
+      const sections = links.map((a) => document.querySelector(a.getAttribute('href')));
+      const count = pill.querySelector('[data-count]');
+      let current = 0;
+      const mark = (i) => {
+        current = i;
+        links.forEach((a, k) => a.toggleAttribute('aria-current', k === i));
+        count.textContent = `${String(i + 1).padStart(2, '0')} / ${String(links.length).padStart(2, '0')}`;
+      };
+      const io = new IntersectionObserver((entries) => {
+        entries.forEach((e) => { if (e.isIntersecting) mark(sections.indexOf(e.target)); });
+      }, { rootMargin: '-45% 0px -50% 0px' });
+      sections.forEach((s) => s && io.observe(s));
+      pill.querySelectorAll('[data-step]').forEach((b) => b.addEventListener('click', () => {
+        const next = sections[Math.min(sections.length - 1, Math.max(0, current + Number(b.dataset.step)))];
+        next?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }));
     }
   </script>
 
@@ -467,22 +506,48 @@ const favicon = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www
     a:focus-visible { outline: 2px solid var(--gold); outline-offset: 3px; border-radius: 3px; }
     .wrap { max-width: 1180px; margin: 0 auto; padding: 0 clamp(18px, 4vw, 32px); }
 
-    /* Sticky nav bar revealed below the hero */
-    .sticky-bar {
-      position: fixed; top: 0; left: 0; right: 0; z-index: 60;
-      background: rgba(8, 11, 16, 0.82);
-      border-bottom: 1px solid rgba(214, 180, 121, 0.14);
-      backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
-      transform: translateY(-100%); opacity: 0; pointer-events: none;
-      transition: transform 0.3s cubic-bezier(.2,.8,.2,1), opacity 0.25s;
+    /* The floating liquid-glass pill nav */
+    .pill-nav {
+      position: fixed; left: 50%; bottom: max(18px, env(safe-area-inset-bottom)); z-index: 60;
+      display: flex; align-items: center; gap: 2px; padding: 6px;
+      border-radius: 999px; isolation: isolate;
+      background: linear-gradient(160deg, rgba(255, 255, 255, .14), rgba(255, 255, 255, .03) 45%, rgba(255, 255, 255, .08)), rgba(12, 16, 24, .42);
+      backdrop-filter: blur(18px) saturate(1.7); -webkit-backdrop-filter: blur(18px) saturate(1.7);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, .35), inset 0 -1px 0 rgba(255, 255, 255, .08), 0 14px 40px rgba(0, 0, 0, .5), 0 0 24px rgba(150, 170, 255, .12);
+      font-size: 13.5px; font-weight: 600; color: rgba(242, 236, 224, .88);
+      transform: translate(-50%, 140%); opacity: 0; visibility: hidden;
+      transition: transform .45s cubic-bezier(.2, .9, .25, 1.2), opacity .3s, visibility 0s .45s;
     }
-    .sticky-bar.visible { transform: translateY(0); opacity: 1; pointer-events: auto; }
-    .sticky-inner { height: 56px; display: flex; align-items: center; justify-content: space-between; gap: 16px; }
-    .sticky-brand { display: inline-flex; align-items: center; gap: 10px; text-decoration: none; font-family: var(--display); font-size: 15px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--gold); }
-    .sticky-crest { width: 26px; height: 26px; display: grid; place-items: center; font-size: 13px; color: #080b10; background: linear-gradient(145deg, #ebd2a0, #b89151); }
-    .sticky-nav { display: flex; align-items: center; gap: 22px; font-size: 13.5px; font-weight: 600; color: rgba(242, 236, 224, 0.8); }
-    .sticky-nav a { text-decoration: none; transition: color 0.2s; }
-    .sticky-nav a:hover { color: var(--gold); }
+    .pill-nav::before {                       /* an iridescent rim, like light caught in a glass edge */
+      content: ''; position: absolute; inset: 0; border-radius: inherit; padding: 1.2px; pointer-events: none; z-index: -1;
+      background: linear-gradient(120deg, rgba(155, 246, 255, .9), rgba(178, 141, 255, .7) 30%, rgba(255, 209, 102, .7) 55%, rgba(255, 122, 182, .7) 78%, rgba(122, 240, 255, .9));
+      -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude;
+    }
+    .pill-nav.visible { transform: translate(-50%, 0); opacity: 1; visibility: visible; transition: transform .45s cubic-bezier(.2, .9, .25, 1.2), opacity .3s; }
+    .pill-nav a, .pill-nav button { padding: 8px 14px; border-radius: 999px; text-decoration: none; color: inherit; transition: background .2s, color .2s; }
+    .pill-nav a:hover, .pill-nav button:hover { color: var(--gold); }
+    .pill-nav a[aria-current] { background: rgba(214, 180, 121, .2); color: var(--gold); box-shadow: inset 0 0 0 1px rgba(214, 180, 121, .35); }
+    .pill-crest { display: grid; place-items: center; width: 32px; height: 32px; padding: 0 !important; font-family: var(--display); font-size: 13px; color: #080b10 !important; background: linear-gradient(145deg, #ebd2a0, #b89151); }
+    .pill-count { display: inline-flex; align-items: center; gap: 2px; margin-left: 6px; padding-left: 8px; border-left: 1px solid rgba(242, 236, 224, .16); font-family: var(--mono); font-size: 11.5px; color: rgba(242, 236, 224, .7); }
+    .pill-count button { padding: 6px 9px; border: 0; background: none; font: inherit; font-size: 15px; cursor: pointer; }
+    .pill-cv { font-family: var(--mono); font-size: 11.5px; color: var(--gold) !important; }
+
+    /* Contact, with the booking calendar */
+    .contact-grid { display: grid; grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr); gap: clamp(24px, 4vw, 56px); align-items: start; }
+    .contact-lead { margin: 0 0 22px; font-family: var(--serif); font-size: clamp(1.4rem, 2.4vw, 2rem); line-height: 1.3; }
+    .contact-links { display: flex; flex-wrap: wrap; gap: 10px; }
+    .contact-links a { padding: 9px 16px; border: 1px solid var(--gold-dim); border-radius: 999px; text-decoration: none; font-weight: 600; color: var(--fg); transition: border-color .2s, color .2s; }
+    .contact-links a:hover { border-color: var(--gold); color: var(--gold); }
+    .contact-cal { border-radius: 14px; overflow: hidden; background: #fff; border: 1px solid var(--gold-dim); box-shadow: 0 24px 60px rgba(0, 0, 0, .45); }
+    .contact-cal iframe { display: block; width: 100%; height: 640px; border: 0; }
+    .cal-open { display: block; padding: 12px 16px; background: var(--surface); font-family: var(--mono); font-size: 12px; text-decoration: none; color: var(--gold); }
+    .contact { padding-bottom: 120px; }
+    @media (max-width: 860px) { .contact-grid { grid-template-columns: 1fr; } }
+    @media (max-width: 560px) {
+      .pill-count, .pill-cv, .pill-crest { display: none; }
+      .pill-nav { font-size: 12.5px; }
+      .pill-nav a { padding: 8px 11px; }
+    }
 
     /* Hero */
     .hero {
@@ -961,7 +1026,6 @@ const favicon = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www
       .build-row { grid-template-columns: 1fr; gap: 12px; padding: 22px 0; margin: 0; }
       .build-links { flex-direction: row; align-items: center; }
       .exp-row { grid-template-columns: 1fr; gap: 8px; padding: 20px 0; margin: 0; }
-      .sticky-nav { gap: 14px; font-size: 12.5px; }
     }
     @media (max-width: 680px) {
       .venture-grid { grid-template-columns: 1fr; }
@@ -969,8 +1033,6 @@ const favicon = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www
     @media (max-width: 600px) {
       .hero { --x: 50%; --y: 12%; --card-w: min(84vw, 280px); min-height: 580px; }
       .poster-nav { display: none; }
-      .sticky-nav { gap: 12px; font-size: 12.5px; }
-      .sticky-brand span:last-child { display: none; }
     }
   </style>
 </body>
