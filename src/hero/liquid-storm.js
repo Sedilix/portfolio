@@ -1,162 +1,298 @@
-// Liquid glass against a storm: iridescent glass forms that drift, merge and part, and follow the cursor,
-// over dark storm clouds. One WebGL2 fragment shader, no library. Any <canvas data-liquid> on the page gets one;
-// with data-text, that line is painted into the clouds so the glass bends it.
-// Each canvas renders only while on screen; reduced motion draws one still frame; no WebGL2 leaves the CSS backdrop.
+// Liquid glass against a storm, as a real fluid: a GPU fluid simulation (velocity, pressure, vorticity, advection)
+// carries a field of glass; invisible emitters pour it along slow paths so it flows into ribbons and loops that
+// curl, merge and break into droplets, and the cursor pushes and feeds it. The glass is drawn clear: you see it
+// by how it bends the storm behind it, by sharp white highlights, and by a faint colour fringe at its edges.
+// Plain WebGL2, no library. Any <canvas data-liquid> gets one; data-text paints that line into the storm so the
+// glass bends it. Renders only on screen. Reduced motion: the simulation runs ahead silently and one frame is drawn.
 const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-const VERT = `#version 300 es
-in vec2 a; void main() { gl_Position = vec4(a, 0., 1.); }`;
-
-const FRAG = `#version 300 es
+const BASE = `#version 300 es
 precision highp float;
-uniform vec2 uRes;
-uniform float uTime, uFlash, uHasText;
-uniform vec3 uTrail[6];            // cursor trail: x, y (0..1, y down), strength
-uniform sampler2D uText;
+in vec2 a;
+uniform vec2 texel;
+out vec2 vUv, vL, vR, vT, vB;
+void main() {
+  vUv = a * .5 + .5;
+  vL = vUv - vec2(texel.x, 0.); vR = vUv + vec2(texel.x, 0.);
+  vT = vUv + vec2(0., texel.y); vB = vUv - vec2(0., texel.y);
+  gl_Position = vec4(a, 0., 1.);
+}`;
+const HEAD = `#version 300 es
+precision highp float;
+precision highp sampler2D;
+in vec2 vUv, vL, vR, vT, vB;
 out vec4 o;
-
+`;
+const NOISE = `
 float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float noise(vec2 p) {
   vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
   return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y);
 }
-float fbm(vec2 p) { float v = 0., a = .5; for (int i = 0; i < 6; i++) { v += a * noise(p); p = p * 2.03 + 17.; a *= .5; } return v; }
+float fbm(vec2 p) { float v = 0., a = .5; for (int i = 0; i < 6; i++) { v += a * noise(p); p = p * 2.02 + 17.3; a *= .5; } return v; }
+`;
 
-// the storm: layered clouds, darker above, lit from within by the occasional flash
-vec3 storm(vec2 uv) {
-  vec2 p = uv * vec2(uRes.x / uRes.y, 1.) * 2.2;
-  float t = uTime * .025;
-  float c = fbm(p + vec2(t, -t * .4) + fbm(p * .6 - t) * 1.4);
-  float c2 = fbm(p * 2.4 - vec2(t * 1.6, 0.));
-  float shape = smoothstep(.28, .85, c * .75 + c2 * .35);
-  vec3 col = mix(vec3(.035, .04, .05), vec3(.36, .37, .4), shape);
-  col = mix(col, vec3(.72, .73, .76), smoothstep(.62, .95, c2 * shape));
-  col *= .55 + .55 * (1. - uv.y * .55);
-  col += uFlash * vec3(.55, .6, .75) * shape * smoothstep(.9, .1, length(uv - vec2(.7, .25)));
-  if (uHasText > .5) col = mix(col, vec3(.93), texture(uText, uv).a);
-  return col;
-}
+const SHADERS = {
+  splat: `uniform sampler2D uTarget; uniform float aspect, radius; uniform vec3 color; uniform vec2 point;
+    void main() { vec2 p = vUv - point; p.x *= aspect; o = vec4(texture(uTarget, vUv).xyz + exp(-dot(p, p) / radius) * color, 1.); }`,
+  advect: `uniform sampler2D uVelocity, uSource; uniform vec2 velTexel; uniform float dt, dissipation;
+    void main() { vec2 c = vUv - dt * texture(uVelocity, vUv).xy * velTexel; o = vec4(dissipation * texture(uSource, c).xyz, 1.); }`,
+  curl: `uniform sampler2D uVelocity;
+    void main() { float L = texture(uVelocity, vL).y, R = texture(uVelocity, vR).y, T = texture(uVelocity, vT).x, B = texture(uVelocity, vB).x;
+      o = vec4(.5 * (R - L - T + B), 0., 0., 1.); }`,
+  vorticity: `uniform sampler2D uVelocity, uCurl; uniform float curl, dt;
+    void main() {
+      float L = texture(uCurl, vL).x, R = texture(uCurl, vR).x, T = texture(uCurl, vT).x, B = texture(uCurl, vB).x, C = texture(uCurl, vUv).x;
+      vec2 f = .5 * vec2(abs(T) - abs(B), abs(R) - abs(L)); f /= length(f) + 1e-4; f *= curl * C; f.y *= -1.;
+      o = vec4(clamp(texture(uVelocity, vUv).xy + f * dt, -1000., 1000.), 0., 1.); }`,
+  divergence: `uniform sampler2D uVelocity;
+    void main() {
+      float L = texture(uVelocity, vL).x, R = texture(uVelocity, vR).x, T = texture(uVelocity, vT).y, B = texture(uVelocity, vB).y;
+      vec2 C = texture(uVelocity, vUv).xy;
+      if (vL.x < 0.) L = -C.x; if (vR.x > 1.) R = -C.x; if (vT.y > 1.) T = -C.y; if (vB.y < 0.) B = -C.y;
+      o = vec4(.5 * (R - L + T - B), 0., 0., 1.); }`,
+  blur: `uniform sampler2D uTexture; uniform vec2 dir;
+    void main() {
+      o = texture(uTexture, vUv) * .227 + (texture(uTexture, vUv + dir * 1.385) + texture(uTexture, vUv - dir * 1.385)) * .316
+        + (texture(uTexture, vUv + dir * 3.231) + texture(uTexture, vUv - dir * 3.231)) * .07; }`,
+  fade: `uniform sampler2D uTexture; uniform float value; void main() { o = value * texture(uTexture, vUv); }`,
+  pressure: `uniform sampler2D uPressure, uDivergence;
+    void main() {
+      float L = texture(uPressure, vL).x, R = texture(uPressure, vR).x, T = texture(uPressure, vT).x, B = texture(uPressure, vB).x;
+      o = vec4((L + R + B + T - texture(uDivergence, vUv).x) * .25, 0., 0., 1.); }`,
+  gradient: `uniform sampler2D uPressure, uVelocity;
+    void main() {
+      float L = texture(uPressure, vL).x, R = texture(uPressure, vR).x, T = texture(uPressure, vT).x, B = texture(uPressure, vB).x;
+      o = vec4(texture(uVelocity, vUv).xy - vec2(R - L, T - B), 0., 1.); }`,
 
-// the glass: a field of drifting forms (round blobs and stretched ones), plus the cursor's trail
-// a rounded, bounded profile (no spike at the centre, so the glass is a smooth dome)
-float form(vec2 p, vec2 c, float r) { vec2 d = p - c; return r * r / (dot(d, d) + r * r * .35); }
-float tube(vec2 p, vec2 a, vec2 b, float r) {
-  vec2 pa = p - a, ba = b - a; float h = clamp(dot(pa, ba) / dot(ba, ba), 0., 1.);
-  vec2 d = pa - ba * h; return r * r / (dot(d, d) + r * r * .35);
-}
-float field(vec2 p) {
-  float t = uTime * .22, f = 0.;
-  for (int i = 0; i < 6; i++) {
-    float k = float(i);
-    vec2 c = vec2(.5 + .42 * sin(t * (.7 + k * .13) + k * 2.1), .5 + .32 * cos(t * (.55 + k * .11) + k * 1.3));
-    c.x *= uRes.x / uRes.y;
-    f += form(p, c, .07 + .025 * sin(k * 3.7 + t));
-  }
-  for (int i = 0; i < 2; i++) {
-    float k = float(i);
-    vec2 a = vec2(.25 + .5 * k + .15 * sin(t * .8 + k), .3 + .2 * cos(t * .6 + k * 2.));
-    vec2 b = a + .32 * vec2(cos(t * .5 + k * 3.), sin(t * .45 + k * 1.7));
-    a.x *= uRes.x / uRes.y; b.x *= uRes.x / uRes.y;
-    f += tube(p, a, b, .045);
-  }
-  for (int i = 0; i < 6; i++) {
-    vec3 m = uTrail[i];
-    f += form(p, vec2(m.x * uRes.x / uRes.y, m.y), .085 * m.z * (1. - float(i) * .12));
-  }
-  return f;
-}
+  // the storm: domain-warped clouds, lit from above so their tops glow against a near-black sky
+  storm: NOISE + `uniform float aspect, time, flash;
+    float cloud(vec2 p) {
+      float t = time * .018;
+      vec2 q = vec2(fbm(p + vec2(t, 0.)), fbm(p + vec2(5.2, 1.3) - vec2(t * .7, 0.)));
+      return fbm(p + 1.1 * q);
+    }
+    void main() {
+      vec2 p = vec2(vUv.x * aspect, vUv.y) * 1.4 / min(aspect, 1.);   // clouds keep their size on tall screens
+      float c = cloud(p) + .3 * (.5 - vUv.y);                            // cloud banks gather low
+      float above = cloud(p + vec2(.02, .1)) + .3 * (.4 - vUv.y);       // cloud between here and the light
+      float body = smoothstep(.5, .56, c);                               // crisp billow edges
+      float shade = smoothstep(.46, .7, above);                          // shadowed bellies, lit tops
+      vec3 sky = mix(vec3(.12, .125, .14), vec3(.44, .45, .48), smoothstep(.1, 1., vUv.y));
+      sky += (fbm(p * .7 + vec2(time * .01, 0.)) - .5) * .14;            // soft haze in the sky
+      vec3 bank = mix(vec3(.82, .83, .86), vec3(.05, .055, .065), shade);
+      bank *= .75 + .25 * smoothstep(.56, .8, c);                        // thin edges let the sky through
+      vec3 col = mix(sky, bank, body);
+      col *= .55 + .45 * smoothstep(.02, .62, vUv.y);                     // a dark ground under the headline
+      col += flash * vec3(.5, .55, .7) * (.3 + body) * smoothstep(.95, .05, distance(vUv, vec2(.72, .78)));
+      o = vec4(col, 1.);
+    }`,
 
-void main() {
-  vec2 uv = vec2(gl_FragCoord.x / uRes.x, 1. - gl_FragCoord.y / uRes.y);
-  vec2 p = vec2(uv.x * uRes.x / uRes.y, uv.y);
-  float f = field(p);
-  vec3 col = storm(uv);
-  float inside = smoothstep(.96, 1.04, f);
-  if (inside > 0.) {
-    float e = 1.5 / uRes.y;
-    vec2 g = vec2(field(p + vec2(e, 0.)) - f, field(p + vec2(0., e)) - f) / e;
-    float thick = smoothstep(1., 2.6, f);
-    vec3 n = normalize(vec3(-g * .028, 1.));
-    vec2 off = n.xy * (.05 + .07 * thick);
-    vec3 refr = vec3(storm(uv - off * 1.12).r, storm(uv - off).g, storm(uv - off * .88).b);   // dispersion
-    float rim = 1. - smoothstep(1., 1.4, f);                                                // the thin edge
-    float fres = pow(1. - n.z, 1.6);
-    vec3 film = .5 + .5 * cos(6.2832 * (fres * 1.4 + rim * .8 + uTime * .05 + vec3(0., .33, .67)));  // thin-film colours
-    float spec = pow(max(dot(n, normalize(vec3(-.4, .55, .75))), 0.), 70.) + .6 * pow(max(dot(n, normalize(vec3(.5, -.3, .8))), 0.), 140.);
-    vec3 glass = refr * (.92 + .1 * thick) + film * (rim * .55 + fres * .35) + vec3(spec * 1.4) + vec3(.03, .04, .06);
-    col = mix(col, glass, inside);
-  }
-  col *= 1. - .35 * pow(length(uv - .5) * 1.25, 2.);   // vignette
-  o = vec4(col, 1.);
-}`;
+  // the glass, drawn from the fluid's glass field: clear, refracting, with sharp highlights
+  display: `uniform sampler2D uDye, uSoft, uStorm, uText; uniform vec2 softTexel; uniform float hasText;
+    vec3 behind(vec2 uv) {
+      vec3 c = texture(uStorm, uv).rgb;
+      return hasText > .5 ? mix(c, vec3(.92), texture(uText, vec2(uv.x, 1. - uv.y)).a) : c;
+    }
+    const float TH = .14;
+    float H(vec2 uv) {
+      float s = texture(uSoft, uv).r;
+      float inside = smoothstep(TH, TH + .3, s);
+      return inside * .9 + smoothstep(TH + .35, TH + .9, s) * .1 * smoothstep(.2, 1.6, texture(uDye, uv).r);
+    }
+    void main() {
+      float s = texture(uSoft, vUv).r;
+      float w = fwidth(s) * .8 + 1e-4;
+      float mask = smoothstep(TH - w, TH + w, s);                        // a smooth, crisp liquid contour
+      vec3 col = behind(vUv);
+      if (mask > 0.) {
+        vec2 e = softTexel * 2.5;
+        vec2 g = vec2(H(vUv + vec2(e.x, 0.)) - H(vUv - vec2(e.x, 0.)), H(vUv + vec2(0., e.y)) - H(vUv - vec2(0., e.y)));
+        vec3 n = normalize(vec3(-g * 4.5, 1.));
+        float slope = 1. - n.z;
+        vec2 off = n.xy * .075;
+        vec3 refr = vec3(behind(vUv - off).r, behind(vUv - off * 1.07).g, behind(vUv - off * 1.14).b);
+        float fres = pow(slope, 1.2);
+        vec3 film = .5 + .5 * cos(6.2832 * (slope * 3. + s * .6 + vec3(0., .33, .67)));
+        vec3 glass = refr * (1. - .42 * smoothstep(.5, .95, slope))      // dark rims where light reflects inward
+                   + film * smoothstep(.15, .5, slope) * (1. - smoothstep(.6, .9, slope)) * .07;
+        vec3 R = reflect(vec3(0., 0., -1.), n);
+        glass += smoothstep(.55, .9, texture(uStorm, clamp(vUv + R.xy * .35, 0., 1.)).r) * fres * .6;   // the storm, reflected
+        vec3 h1 = normalize(vec3(-.55, .8, 1.2)), h2 = normalize(vec3(.7, -.4, 1.3));
+        float spec = smoothstep(.96, .99, dot(n, h1)) * 1.1 + smoothstep(.975, .995, dot(n, h2)) * .5;
+        glass += spec;
+        col = mix(col, glass, mask);
+      }
+      vec2 v = vUv - .5;
+      col *= 1. - .25 * dot(v, v) * 1.6;
+      o = vec4(col, 1.);
+    }`,
+};
 
 function start(canvas) {
-  const gl = canvas.getContext('webgl2', { antialias: false, alpha: false });
-  if (!gl) return;
-  const sh = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s)); return s; };
-  const prog = gl.createProgram();
-  gl.attachShader(prog, sh(gl.VERTEX_SHADER, VERT)); gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, FRAG));
-  gl.linkProgram(prog); gl.useProgram(prog);
+  const gl = canvas.getContext('webgl2', { antialias: false, alpha: false, preserveDrawingBuffer: false });
+  if (!gl || !gl.getExtension('EXT_color_buffer_float')) return;           // the CSS backdrop stays
+  gl.getExtension('OES_texture_float_linear');
+
+  const compile = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s)); return s; };
+  const vert = compile(gl.VERTEX_SHADER, BASE);
+  const progs = Object.fromEntries(Object.entries(SHADERS).map(([k, src]) => {
+    const p = gl.createProgram();
+    gl.attachShader(p, vert); gl.attachShader(p, compile(gl.FRAGMENT_SHADER, HEAD + src));
+    gl.bindAttribLocation(p, 0, 'a'); gl.linkProgram(p);
+    if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
+    const u = {};
+    for (let i = 0; i < gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS); i++) { const n = gl.getActiveUniform(p, i).name; u[n] = gl.getUniformLocation(p, n); }
+    return [k, { p, u }];
+  }));
   gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
   gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
   gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
-  const U = (n) => gl.getUniformLocation(prog, n);
 
-  // the headline, painted into a texture so the glass can bend it
-  const text = canvas.dataset.text;
-  const tex = gl.createTexture();
-  gl.bindTexture(gl.TEXTURE_2D, tex);
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-  gl.uniform1i(U('uText'), 0);
-  const paintText = () => {
-    if (!text) return gl.uniform1f(U('uHasText'), 0);
-    const c = Object.assign(document.createElement('canvas'), { width: canvas.width, height: canvas.height });
-    const x = c.getContext('2d'), s = c.height / 100;
-    x.fillStyle = '#fff';
-    x.font = `400 ${Math.round(Math.min(12 * s, c.width / 11))}px Anton, Impact, sans-serif`;
-    const lines = text.split('|'), lh = Math.min(12 * s, c.width / 11) * 1.05;
-    lines.forEach((l, i) => x.fillText(l.trim().toUpperCase(), c.width * 0.06, c.height * 0.86 - (lines.length - 1 - i) * lh));
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, c);
-    gl.uniform1f(U('uHasText'), 1);
+  const fbo = (w, h) => {
+    const t = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, t);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, w, h, 0, gl.RGBA, gl.HALF_FLOAT, null);
+    const f = gl.createFramebuffer();
+    gl.bindFramebuffer(gl.FRAMEBUFFER, f);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0);
+    gl.viewport(0, 0, w, h); gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT);
+    return { t, f, w, h, texel: [1 / w, 1 / h] };
   };
-
-  const trail = Array.from({ length: 6 }, () => [-2, -2, 0]);
-  let mouse = [-2, -2], energy = 0, raf = 0, flash = 0, nextFlash = 3;
-  canvas.parentElement.addEventListener('pointermove', (e) => {
-    const r = canvas.getBoundingClientRect();
-    const m = [(e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height];
-    energy = Math.min(1.4, energy + Math.hypot(m[0] - mouse[0], m[1] - mouse[1]) * 6 + 0.05);
-    mouse = m;
-  }, { passive: true });
-
-  const size = () => {
-    const dpr = Math.min(devicePixelRatio, 1) * (innerWidth < 720 ? 0.8 : 0.9);
-    canvas.width = Math.max(2, Math.round(canvas.clientWidth * dpr));
-    canvas.height = Math.max(2, Math.round(canvas.clientHeight * dpr));
-    gl.viewport(0, 0, canvas.width, canvas.height);
-    gl.uniform2f(U('uRes'), canvas.width, canvas.height);
-    paintText();
-  };
-  const draw = (now) => {
-    const t = now / 1000;
-    for (let i = trail.length - 1; i > 0; i--) trail[i] = trail[i - 1].map((v, k) => trail[i][k] + (v - trail[i][k]) * 0.35);
-    trail[0] = [mouse[0], mouse[1], energy];
-    energy *= 0.96;
-    if (t > nextFlash) { flash = 1; nextFlash = t + 5 + Math.random() * 9; }        // a distant flash every so often
-    flash *= 0.9;
-    gl.uniform1f(U('uTime'), t);
-    gl.uniform1f(U('uFlash'), flash * (0.6 + 0.4 * Math.sin(t * 40)));
-    gl.uniform3fv(U('uTrail'), trail.flat());
+  const pair = (w, h) => { let a = fbo(w, h), b = fbo(w, h); return { get read() { return a; }, get write() { return b; }, swap() { [a, b] = [b, a]; }, texel: a.texel }; };
+  const use = (name) => { const pr = progs[name]; gl.useProgram(pr.p); return pr.u; };
+  const tex = (unit, t) => { gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, t); return unit; };
+  const blit = (target) => {
+    gl.bindFramebuffer(gl.FRAMEBUFFER, target ? target.f : null);
+    gl.viewport(0, 0, target ? target.w : canvas.width, target ? target.h : canvas.height);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   };
-  const loop = (now) => { raf = requestAnimationFrame(loop); draw(now); };
 
-  new ResizeObserver(() => { size(); if (still) draw(8000); }).observe(canvas);
+  // the headline, painted into a texture so the glass bends it
+  const text = canvas.dataset.text;
+  const textTex = gl.createTexture();
+  const paintText = () => {
+    if (!text) return;
+    const c = Object.assign(document.createElement('canvas'), { width: canvas.width, height: canvas.height });
+    const x = c.getContext('2d'), lines = text.split('|');
+    const font = (px) => `400 ${Math.round(px)}px Anton, Impact, sans-serif`;
+    x.font = font(100);                                                   // fit the longest line to the width
+    const widest = Math.max(...lines.map((l) => x.measureText(l.trim().toUpperCase()).width));
+    const size = Math.min(c.height * 0.12, c.width / 11.5, (c.width * 0.88 * 100) / widest);
+    x.fillStyle = '#fff'; x.font = font(size);
+    lines.forEach((l, i) => x.fillText(l.trim().toUpperCase(), c.width * 0.06, c.height * 0.86 - (lines.length - 1 - i) * size * 1.05));
+    tex(2, textTex);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, c);
+  };
+
+  let vel, dye, soft, pressure, div, curlF, storm, aspect = 1;
+  const size = () => {
+    const dpr = Math.min(devicePixelRatio, 1.5) * (innerWidth < 720 ? 0.85 : 1);
+    canvas.width = Math.max(2, Math.round(canvas.clientWidth * dpr));
+    canvas.height = Math.max(2, Math.round(canvas.clientHeight * dpr));
+    aspect = canvas.width / canvas.height;
+    const sim = (n) => (aspect >= 1 ? [Math.round(n * aspect), n] : [n, Math.round(n / aspect)]);   // n on the short side
+    const [sw, sh] = sim(144), [dw, dh] = sim(innerWidth < 720 ? 420 : 640);
+    vel = pair(sw, sh); pressure = pair(sw, sh); div = fbo(sw, sh); curlF = fbo(sw, sh);
+    dye = pair(dw, dh); soft = pair(Math.round(dw / 2), Math.round(dh / 2));
+    storm = fbo(Math.round(canvas.width / 2), Math.round(canvas.height / 2));
+    paintText();
+  };
+
+  const splat = (x, y, dx, dy, amount, radius) => {
+    radius *= Math.min(aspect, 1) ** 2;
+    let u = use('splat');
+    gl.uniform1i(u.uTarget, tex(0, vel.read.t)); gl.uniform1f(u.aspect, aspect);
+    gl.uniform2f(u.point, x, y); gl.uniform3f(u.color, dx, dy, 0); gl.uniform1f(u.radius, radius);
+    blit(vel.write); vel.swap();
+    if (amount > 0) { gl.uniform1i(u.uTarget, tex(0, dye.read.t)); gl.uniform3f(u.color, amount, 0, 0); gl.uniform1f(u.radius, radius * 0.7); blit(dye.write); dye.swap(); }
+  };
+
+  const step = (dt) => {
+    let u = use('curl'); gl.uniform2fv(u.texel, vel.texel); gl.uniform1i(u.uVelocity, tex(0, vel.read.t)); blit(curlF);
+    u = use('vorticity'); gl.uniform2fv(u.texel, vel.texel); gl.uniform1i(u.uVelocity, tex(0, vel.read.t)); gl.uniform1i(u.uCurl, tex(1, curlF.t));
+    gl.uniform1f(u.curl, 4); gl.uniform1f(u.dt, dt); blit(vel.write); vel.swap();
+    u = use('divergence'); gl.uniform2fv(u.texel, vel.texel); gl.uniform1i(u.uVelocity, tex(0, vel.read.t)); blit(div);
+    u = use('fade'); gl.uniform1i(u.uTexture, tex(0, pressure.read.t)); gl.uniform1f(u.value, 0.8); blit(pressure.write); pressure.swap();
+    u = use('pressure'); gl.uniform2fv(u.texel, vel.texel); gl.uniform1i(u.uDivergence, tex(0, div.t));
+    for (let i = 0; i < 20; i++) { gl.uniform1i(u.uPressure, tex(1, pressure.read.t)); blit(pressure.write); pressure.swap(); }
+    u = use('gradient'); gl.uniform2fv(u.texel, vel.texel); gl.uniform1i(u.uPressure, tex(0, pressure.read.t)); gl.uniform1i(u.uVelocity, tex(1, vel.read.t)); blit(vel.write); vel.swap();
+    u = use('advect'); gl.uniform2fv(u.texel, vel.texel); gl.uniform2fv(u.velTexel, vel.texel); gl.uniform1f(u.dt, dt);
+    gl.uniform1i(u.uVelocity, tex(0, vel.read.t)); gl.uniform1i(u.uSource, tex(1, vel.read.t)); gl.uniform1f(u.dissipation, 0.992); blit(vel.write); vel.swap();
+    gl.uniform2fv(u.texel, dye.texel);
+    gl.uniform1i(u.uVelocity, tex(0, vel.read.t)); gl.uniform1i(u.uSource, tex(1, dye.read.t)); gl.uniform1f(u.dissipation, 0.998); blit(dye.write); dye.swap();
+  };
+
+  // four invisible emitters pour glass along slow paths above the headline, in pulses, so it forms ribbons that break into drops
+  const emitters = [0, 1, 2, 3].map((i) => ({ ph: i * 1.7 + 0.4, last: null }));
+  const emit = (t) => emitters.forEach((e, i) => {
+    const x = 0.5 + 0.4 * Math.sin(t * (0.19 + i * 0.06) + e.ph), y = 0.62 + 0.27 * Math.sin(t * (0.15 + i * 0.045) + e.ph * 1.7);
+    if (e.last) {
+      const pulse = Math.max(0, Math.sin(t * (0.55 + i * 0.12) + e.ph)) ** 2;
+      splat(x, y, (x - e.last[0]) * 900, (y - e.last[1]) * 900, 0.5 * pulse * Math.min(1, aspect), 0.007);
+    }
+    e.last = [x, y];
+  });
+
+  let mouse = null, raf = 0, t = 0, flash = 0, nextFlash = 4, frame = 0;
+  const host = canvas.closest('[data-liquid-host]') ?? canvas.parentElement;
+  host.addEventListener('pointermove', (e) => {
+    const r = canvas.getBoundingClientRect();
+    const m = [(e.clientX - r.left) / r.width, 1 - (e.clientY - r.top) / r.height];
+    if (mouse) {
+      const dx = m[0] - mouse[0], dy = m[1] - mouse[1];
+      if (dx || dy) splat(m[0], m[1], dx * 3200, dy * 3200, Math.min(0.4, Math.hypot(dx, dy) * 14), 0.0032);
+    }
+    mouse = m;
+  }, { passive: true });
+  host.addEventListener('pointerleave', () => { mouse = null; });
+
+  const drawStorm = () => {
+    const u = use('storm');
+    gl.uniform2fv(u.texel, storm.texel); gl.uniform1f(u.aspect, aspect); gl.uniform1f(u.time, t);
+    gl.uniform1f(u.flash, flash * (0.6 + 0.4 * Math.sin(t * 38)));
+    blit(storm);
+  };
+  const display = () => {
+    let u = use('blur');
+    const k = 3.6;                                                        // blur spread, in soft-field texels
+    gl.uniform2fv(u.texel, soft.texel);
+    gl.uniform1i(u.uTexture, tex(0, dye.read.t)); gl.uniform2f(u.dir, soft.texel[0] * k, 0); blit(soft.write); soft.swap();
+    gl.uniform1i(u.uTexture, tex(0, soft.read.t)); gl.uniform2f(u.dir, 0, soft.texel[1] * k); blit(soft.write); soft.swap();
+    u = use('display');
+    gl.uniform2fv(u.texel, dye.texel); gl.uniform2fv(u.softTexel, soft.texel);
+    gl.uniform1i(u.uDye, tex(0, dye.read.t)); gl.uniform1i(u.uSoft, tex(3, soft.read.t)); gl.uniform1i(u.uStorm, tex(1, storm.t));
+    if (text) gl.uniform1i(u.uText, tex(2, textTex));
+    gl.uniform1f(u.hasText, text ? 1 : 0);
+    blit(null);
+  };
+  const tick = (dt) => {
+    t += dt;
+    emit(t);
+    step(dt);
+    if (t > nextFlash) { flash = 1; nextFlash = t + 6 + Math.random() * 10; }
+    flash *= 0.9;
+    if (frame++ % 2 === 0 || flash > 0.05) drawStorm();
+  };
+  let last = 0;
+  const loop = (now) => {
+    raf = requestAnimationFrame(loop);
+    const dt = Math.min((now - (last || now)) / 1000, 1 / 30) || 1 / 60;
+    last = now;
+    tick(dt);
+    display();
+  };
+
+  new ResizeObserver(() => { size(); for (let i = 0; i < 90; i++) tick(1 / 60); drawStorm(); display(); }).observe(canvas);
   size();
-  canvas.closest('[data-liquid-host]')?.classList.add('liquid-live');
-  if (still) return draw(8000);
-  new IntersectionObserver(([e]) => { cancelAnimationFrame(raf); raf = 0; if (e.isIntersecting) raf = requestAnimationFrame(loop); }).observe(canvas);
+  for (let i = 0; i < (still ? 360 : 120); i++) tick(1 / 60);             // start with the glass already flowing
+  drawStorm(); display();
+  host.classList.add('liquid-live');
+  if (still) return;
+  new IntersectionObserver(([e]) => { cancelAnimationFrame(raf); raf = 0; last = 0; if (e.isIntersecting) raf = requestAnimationFrame(loop); }).observe(canvas);
 }
 
 document.fonts.ready.then(() => document.querySelectorAll('canvas[data-liquid]').forEach((c) => { try { start(c); } catch (e) { console.warn('liquid:', e); } }));
