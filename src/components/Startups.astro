@@ -1,0 +1,103 @@
+---
+// The Mamba MVP startups as an index: their names set large on the left, and the one you point at shown on the
+// right as an unframed screenshot standing in the light. On phones every startup is shown in turn.
+import { base } from '../lib.js';
+
+const { list = [] } = Astro.props;
+const host = (url) => new URL(url).hostname.replace(/^www\./, '');
+---
+<div class="su" data-su>
+  <ol class="su-list">
+    {list.map((s, i) => (
+      <li class:list={['su-item', { active: i === 0 }]}>
+        <button type="button" class="su-name" aria-expanded={i === 0 ? 'true' : 'false'} aria-controls={`su-${i}`}>
+          <span>{s.name}<sup>{s.cohort}</sup></span>
+        </button>
+        <div class="su-detail" id={`su-${i}`}>
+          <div>
+            <p class="su-area">{s.logo && <img src={`${base}${s.logo}`} alt="" width="22" height="22" />}{s.area}</p>
+            <p class="su-tagline">{s.tagline}</p>
+            <a class="su-link" href={s.url} target="_blank" rel="noopener noreferrer">{host(s.url)} ↗</a>
+          </div>
+        </div>
+        {s.shot && <img class="su-shot" src={`${base}${s.shot}`} alt={`${s.name} homepage`} width="1120" height="700" loading="lazy" decoding="async" />}
+      </li>
+    ))}
+  </ol>
+</div>
+
+<script>
+  const su = document.querySelector('[data-su]');
+  if (su) {
+    const items = [...su.querySelectorAll('.su-item')];
+    const show = (item) => items.forEach((it) => {
+      it.classList.toggle('active', it === item);
+      it.querySelector('.su-name').setAttribute('aria-expanded', String(it === item));
+    });
+    items.forEach((it) => {
+      const b = it.querySelector('.su-name');
+      ['pointerenter', 'focus', 'click'].forEach((ev) => b.addEventListener(ev, () => show(it)));
+    });
+    // the screenshot leans a little towards the pointer
+    if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      su.addEventListener('pointermove', (e) => {
+        const r = su.getBoundingClientRect();
+        su.style.setProperty('--px', String((e.clientX - r.left) / r.width - 0.5));
+        su.style.setProperty('--py', String((e.clientY - r.top) / r.height - 0.5));
+      }, { passive: true });
+    }
+  }
+</script>
+
+<style>
+  .su { --px: 0; --py: 0; position: relative; }
+  .su-list { margin: 0; padding: 0; list-style: none; }
+  .su-name {
+    display: block; padding: 6px 0; border: 0; background: none; cursor: pointer;
+    font: 400 clamp(2.4rem, 4.6vw, 4.2rem)/1 var(--display); text-transform: uppercase; letter-spacing: .01em; text-align: left;
+    color: rgba(242, 236, 224, .2); transition: color .35s;
+  }
+  .su-name sup { position: relative; top: -2.2em; margin-left: 10px; font: 600 12px/1 var(--mono); letter-spacing: .12em; color: var(--gold); opacity: .45; transition: opacity .35s; }
+  .su-name:hover, .su-item.active .su-name { color: var(--fg); }
+  .su-item.active .su-name sup { opacity: 1; }
+  .su-name:focus-visible { outline: 2px solid var(--gold); outline-offset: 4px; }
+
+  .su-detail { display: grid; grid-template-rows: 0fr; transition: grid-template-rows .45s cubic-bezier(.22, 1, .36, 1); }
+  .su-detail > div { overflow: hidden; }
+  .su-item.active .su-detail { grid-template-rows: 1fr; }
+  .su-area { display: flex; align-items: center; gap: 10px; margin: 10px 0 10px; font: 600 11px/1 var(--mono); letter-spacing: .16em; color: var(--gold); }
+  .su-area img { border-radius: 6px; object-fit: contain; }
+  .su-tagline { margin: 0 0 14px; max-width: 40ch; font-size: 18px; font-weight: 600; line-height: 1.45; color: #d9d4c9; }
+  .su-link { display: inline-block; margin-bottom: 22px; font: 500 13px var(--mono); color: var(--fg); text-decoration: none; border-bottom: 1px solid var(--gold); padding-bottom: 3px; }
+  .su-link:hover { color: var(--gold); }
+
+  .su-shot { display: block; width: 100%; height: auto; border-radius: 10px; box-shadow: 0 40px 90px rgba(0, 0, 0, .55); }
+
+  @media (min-width: 860px) {
+    .su { min-height: 560px; display: flex; align-items: center; }
+    .su::after {                                            /* the light the screenshots stand in */
+      content: ''; position: absolute; z-index: -1; right: 2%; top: 8%; width: 58%; height: 84%;
+      background: radial-gradient(closest-side, rgba(214, 180, 121, .09), transparent);
+    }
+    .su-list { width: 40%; }
+    .su-shot {
+      position: absolute; right: 0; top: 50%; width: 57%; opacity: 0; pointer-events: none;
+      transform: translateY(-50%) perspective(1600px) rotateY(calc(-18deg + var(--px) * 6deg)) rotateX(calc(4deg - var(--py) * 4deg)) translateX(60px) scale(.96);
+      transition: opacity .5s, transform .8s cubic-bezier(.22, 1, .36, 1);
+      -webkit-box-reflect: below 14px linear-gradient(transparent 78%, rgba(255, 255, 255, .1));
+    }
+    .su-item.active .su-shot {
+      opacity: 1;
+      transform: translateY(-50%) perspective(1600px) rotateY(calc(-12deg + var(--px) * 6deg)) rotateX(calc(3deg - var(--py) * 4deg));
+    }
+  }
+  @media (max-width: 859px) {                               /* phones: every startup, one after another */
+    .su-item { padding-bottom: 36px; }
+    .su-name { color: var(--fg); }
+    .su-name sup { opacity: 1; }
+    .su-detail { grid-template-rows: 1fr; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .su-shot, .su-detail, .su-name { transition: none; }
+  }
+</style>

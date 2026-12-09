@@ -1,16 +1,12 @@
 ---
 import site from '../data/site.json';
 import { base, span, monthYear } from '../lib.js';
-import BuildsCarousel from '../components/BuildsCarousel.astro';
+import Startups from '../components/Startups.astro';
 import GalleryRoom from '../components/GalleryRoom.astro';
 
 const current = site.projects.filter((p) => !p.archived);
 const past = site.projects.filter((p) => p.archived);
-// the startups in the Mamba MVP program, shaped like projects for the carousel
-const startups = (site.orgs?.['Mamba MVP']?.cohorts ?? []).map((c) => ({
-  slug: `mamba-${c.name.toLowerCase().replace(/\W+/g, '-')}`, title: c.name, tagline: c.tagline, area: c.area,
-  live: c.url, logo: c.logo, shot: c.shot, cohort: c.cohort, program: 'Mamba MVP',
-}));
+const startups = site.orgs?.['Mamba MVP']?.cohorts ?? [];
 const now = site.positions[0];
 const founderGroups = Object.entries(
   site.positions
@@ -272,7 +268,7 @@ const favicon = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www
             <h2>Startups</h2>
           </div>
         </div>
-        <BuildsCarousel projects={startups} noun="startup" />
+        <Startups list={startups} />
       </section>
     )}
 
