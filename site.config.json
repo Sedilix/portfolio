@@ -25,15 +25,15 @@
       "url": "https://mambamvp.com",
       "logo": "logos/mamba.png",
       "cohorts": [
-        { "name": "Auvira", "url": "https://auvira.health", "logo": "logos/auvira.svg", "cohort": "C1", "shot": "art/startups/auvira.webp",
+        { "name": "Auvira", "url": "https://auvira.health", "logo": "logos/auvira.svg", "cohort": "C1", "shot": "art/shots/auvira.webp",
           "area": "HORMONAL HEALTH · AI", "tagline": "An AI health companion that links your daily biometrics to your hormonal cycle, with a care team behind it." },
-        { "name": "SharedOut", "url": "https://sharedout.com.sg", "logo": "logos/sharedout.png", "cohort": "C1", "shot": "art/startups/sharedout.webp",
+        { "name": "SharedOut", "url": "https://sharedout.com.sg", "logo": "logos/sharedout.png", "cohort": "C1", "shot": "art/shots/sharedout.webp",
           "area": "NEIGHBOURHOOD · SHARING", "tagline": "Rent tools and gear from neighbours, and book home-based services within 500 metres of home." },
-        { "name": "Yggdrasi", "url": "https://yggdrasi.com", "logo": "logos/yggdrasi.svg", "cohort": "C2", "shot": "art/startups/yggdrasi.webp",
+        { "name": "Yggdrasi", "url": "https://yggdrasi.com", "logo": "logos/yggdrasi.svg", "cohort": "C2", "shot": "art/shots/yggdrasi.webp",
           "area": "GOVERNANCE · RISK · AI", "tagline": "An AI-enabled governance, risk and compliance platform for professionals whose decisions carry accountability." },
-        { "name": "Scripting Destiny", "url": "https://scriptingdestiny.com", "logo": "logos/scriptingdestiny.png", "cohort": "C2", "shot": "art/startups/scriptingdestiny.webp",
+        { "name": "Scripting Destiny", "url": "https://scriptingdestiny.com", "logo": "logos/scriptingdestiny.png", "cohort": "C2", "shot": "art/shots/scriptingdestiny.webp",
           "area": "MODERN BAZI · ASTROLOGY", "tagline": "Enter a birth date to see your BaZi Day Master, element balance and the ten-year cycles that shape your timing." },
-        { "name": "Drape", "url": "https://drape.men", "logo": "logos/drape.svg", "cohort": "C3", "shot": "art/startups/drape.webp",
+        { "name": "Drape", "url": "https://drape.men", "logo": "logos/drape.svg", "cohort": "C3", "shot": "art/shots/drape.webp",
           "area": "WEATHER · SARTORIAL AI", "tagline": "Three outfits for Singapore's heat outside and air-con inside, tried on a photo of you." }
       ]
     },

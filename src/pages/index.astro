@@ -1,13 +1,8 @@
 ---
 import site from '../data/site.json';
-import { base, span, monthYear } from '../lib.js';
-import Startups from '../components/Startups.astro';
-import GalleryRoom from '../components/GalleryRoom.astro';
+import { base, monthYear } from '../lib.js';
+import Canvas from '../components/Canvas.astro';
 
-const current = site.projects.filter((p) => !p.archived);
-const past = site.projects.filter((p) => p.archived);
-const startups = site.orgs?.['Mamba MVP']?.cohorts ?? [];
-const now = site.positions[0];
 const founderGroups = Object.entries(
   site.positions
     .filter((p) => !p['Finished On'] && /founder/i.test(p['Title']))
@@ -16,8 +11,6 @@ const founderGroups = Object.entries(
       return acc;
     }, {})
 );
-const host = (url) => { try { return new URL(url).hostname.replace(/^www\./, ''); } catch { return url; } };
-const page = (p) => p.bodyHtml && `${base}projects/${p.slug}.html`;
 const links = [...Object.entries(site.links ?? {}), ['CV', `${base}cv.pdf`]];
 const ogImage = `${Astro.site ? new URL(base, Astro.site).href : base}art/sg-poster.webp`;
 const favicon = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ebd2a0"/><stop offset="1" stop-color="#b89151"/></linearGradient></defs><rect width="64" height="64" rx="12" fill="url(#g)"/><text x="50%" y="54%" dominant-baseline="middle" text-anchor="middle" font-family="Impact,sans-serif" font-size="34" letter-spacing="2" fill="#080b10">BL</text></svg>')}`;
@@ -41,21 +34,6 @@ const favicon = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Rajdhani:wght@400;500;600;700&family=Arya:wght@400;700&family=Anton&display=swap" rel="stylesheet" />
 </head>
 <body class="poster-page">
-  <!-- A floating liquid-glass pill, once you are past the hero: where you are, and a step to the next section -->
-  <nav class="pill-nav" aria-label="Sections" data-pill>
-    <a href="#top" class="pill-crest" aria-label="Back to top">BL</a>
-    <a href="#companies" data-sec>Ventures</a>
-    <a href="#builds" data-sec>Builds</a>
-    <a href="#experience" data-sec>Experience</a>
-    <a href="#contact" data-sec>Contact</a>
-    <span class="pill-count">
-      <button type="button" data-step="-1" aria-label="Previous section">‹</button>
-      <span data-count aria-live="polite">01 / 04</span>
-      <button type="button" data-step="1" aria-label="Next section">›</button>
-    </span>
-    <a href={`${base}cv.pdf`} class="pill-cv">CV ↗</a>
-  </nav>
-
   <section id="top" class="hero" aria-labelledby="hero-name">
     <div class="poster-art" style={`background-image: url('${base}art/sg-poster.webp')`} aria-hidden="true"></div>
     <canvas class="scene-3d" aria-hidden="true"></canvas>
@@ -199,268 +177,8 @@ const favicon = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www
     </div>
   </section>
 
-  <main class="wrap">
-    {site.summary && (
-      <section class="about reveal" id="about">
-        <div class="about-copy">
-          <p class="sec-kicker">00 / PROLOGUE</p>
-          <p class="about-lead">
-            {site.music?.band && site.music?.spotify && site.summary.includes(site.music.band) ? (
-              <>
-                {site.summary.split(site.music.band)[0]}
-                <a href={site.music.spotify} class="inline-music-link" target="_blank" rel="noopener noreferrer">
-                  {site.music.band}
-                  <svg class="spotify-icon" viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-label="Listen on Spotify">
-                    <path d="M12 0C5.4 0 0 5.4 0 12s5.4 12 12 12 12-5.4 12-12S18.66 0 12 0zm5.521 17.34c-.24.359-.66.48-1.021.24-2.82-1.74-6.36-2.101-10.561-1.141-.418.122-.779-.179-.899-.539-.12-.421.18-.78.54-.9 4.56-1.021 8.52-.6 11.64 1.32.42.18.479.659.301 1.02zm1.44-3.3c-.301.42-.841.6-1.262.3-3.239-1.98-8.159-2.58-11.939-1.38-.479.12-1.02-.12-1.14-.6-.12-.48.12-1.021.6-1.141C9.6 9.9 15 10.561 18.72 12.84c.361.181.54.78.241 1.2zm.12-3.36C15.24 8.4 8.82 8.16 5.16 9.301c-.6.179-1.2-.181-1.38-.721-.18-.601.18-1.2.72-1.381 4.26-1.26 11.28-1.02 15.72 1.621.539.3.719 1.02.419 1.56-.299.421-1.02.599-1.559.3z" />
-                  </svg>
-                </a>
-                {site.summary.split(site.music.band).slice(1).join(site.music.band)}
-              </>
-            ) : site.summary}
-          </p>
-        </div>
-        <figure class="about-portrait">
-          <img src={`${base}art/portrait.webp`} alt={site.name} width="1280" height="791" loading="lazy" />
-        </figure>
-      </section>
-    )}
-
-    {site.companies.length > 0 && (
-      <section id="companies" class="section">
-        <div class="sec-head reveal">
-          <span class="sec-num">01</span>
-          <div>
-            <p class="sec-kicker">FOUNDER &amp; CO-FOUNDER</p>
-            <h2>Companies</h2>
-          </div>
-        </div>
-
-        <div class="venture-grid">
-          {site.companies.map((c) => (
-            <article class="folio-card glow-card reveal">
-              <div class="fc-head">
-                <div class="fc-title-group">
-                  <h3>{c.live ? <a href={c.live}>{c.title}</a> : c.title}</h3>
-                  {c.role && <p class="fc-role">{c.role}</p>}
-                </div>
-                <div class="fc-logo">
-                  {c.logoDark || c.logo ? <img src={`${base}${c.logoDark || c.logo}`} alt="" /> : <span>{c.title[0]}</span>}
-                </div>
-              </div>
-              <p class="fc-desc">{c.tagline}</p>
-              {c.live && <p class="fc-link">{host(c.live)} <span class="arrow">↗</span></p>}
-            </article>
-          ))}
-        </div>
-      </section>
-    )}
-
-    <section id="builds" class="section">
-      <div class="sec-head reveal">
-        <span class="sec-num">02</span>
-        <div>
-          <p class="sec-kicker">PRODUCTS &amp; EXPERIMENTS</p>
-          <h2>Builds</h2>
-        </div>
-      </div>
-
-      <GalleryRoom projects={current} />
-    </section>
-
-    {startups.length > 0 && (
-      <section id="startups" class="section">
-        <div class="sec-head reveal">
-          <span class="sec-num">02B</span>
-          <div>
-            <p class="sec-kicker">MAMBA MVP · TECHNICAL ADVISOR</p>
-            <h2>Startups</h2>
-          </div>
-        </div>
-        <Startups list={startups} />
-      </section>
-    )}
-
-    {past.length > 0 && (
-      <section class="section">
-        <div class="sec-head reveal">
-          <span class="sec-num">02C</span>
-          <div>
-            <p class="sec-kicker">ARCHIVED</p>
-            <h2>Past Builds</h2>
-          </div>
-        </div>
-        <div class="builds-list">
-          {past.map((p, i) => (
-            <article class="build-row reveal">
-              <div class="build-idx">{String(i + 1).padStart(2, '0')}</div>
-              <div class="build-id">
-                <div class="fc-logo small">
-                  {p.logo ? <img src={`${base}${p.logo}`} alt="" /> : <span>{p.title[0]}</span>}
-                </div>
-                <div>
-                  <h3>{page(p) || p.live || p.repo ? <a href={page(p) || p.live || p.repo}>{p.title}</a> : p.title}</h3>
-                  <p class="build-tagline">{p.tagline}</p>
-                </div>
-              </div>
-              <div class="build-desc">
-                {p.summaryHtml && <p class="fc-desc" set:html={p.summaryHtml} />}
-              </div>
-              <div class="build-links">
-                {page(p) && <a href={page(p)}>Case study →</a>}
-                {p.live && <a href={p.live}>{host(p.live)} ↗</a>}
-                {p.repo && <a href={p.repo}>GitHub ↗</a>}
-              </div>
-            </article>
-          ))}
-        </div>
-      </section>
-    )}
-
-    <section id="experience" class="section">
-      <div class="sec-head reveal">
-        <span class="sec-num">03</span>
-        <div>
-          <p class="sec-kicker">FROM LINKEDIN</p>
-          <h2>Experience</h2>
-        </div>
-      </div>
-
-      <div class="exp-list">
-        {site.positions.map((pos) => {
-          const org = site.orgs?.[pos['Company Name']];
-          const period = span(pos['Started On'], pos['Finished On']);
-          return (
-            <div class="exp-row reveal">
-              <div class="exp-period">{period || 'Current'}</div>
-              <div class="exp-body">
-                <div class="exp-head">
-                  {org?.logo && <span class="exp-logo"><img src={`${base}${org.logo}`} alt="" /></span>}
-                  <h3>
-                    {pos['Title']} <span class="dim">·</span>{' '}
-                    {org?.url ? <a href={org.url}>{pos['Company Name']}</a> : pos['Company Name']}
-                  </h3>
-                </div>
-                {pos['Description'] && <p class="exp-desc">{pos['Description']}</p>}
-                {org?.cohorts?.length > 0 && (
-                  <div class="cohort-strip">
-                    <span class="cohort-label">COHORTS</span>
-                    <div class="cohort-list">
-                      {org.cohorts.map((c) => (
-                        <a href={c.url} target="_blank" rel="noopener noreferrer" class="cohort-chip">
-                          {c.logo && <img src={`${base}${c.logo}`} alt="" width="18" height="18" />}
-                          <span>{c.name}</span>
-                          {c.cohort && <em class="cohort-tag">{c.cohort}</em>}
-                        </a>
-                      ))}
-                    </div>
-                  </div>
-                )}
-                {pos['Title'].includes('Music Production') && site.music && (
-                  <div class="music-links">
-                    {site.music.spotify && (
-                      <a href={site.music.spotify} target="_blank" rel="noopener noreferrer" class="music-chip">
-                        <svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor" aria-hidden="true">
-                          <path d="M12 0C5.4 0 0 5.4 0 12s5.4 12 12 12 12-5.4 12-12S18.66 0 12 0zm5.521 17.34c-.24.359-.66.48-1.021.24-2.82-1.74-6.36-2.101-10.561-1.141-.418.122-.779-.179-.899-.539-.12-.421.18-.78.54-.9 4.56-1.021 8.52-.6 11.64 1.32.42.18.479.659.301 1.02zm1.44-3.3c-.301.42-.841.6-1.262.3-3.239-1.98-8.159-2.58-11.939-1.38-.479.12-1.02-.12-1.14-.6-.12-.48.12-1.021.6-1.141C9.6 9.9 15 10.561 18.72 12.84c.361.181.54.78.241 1.2zm.12-3.36C15.24 8.4 8.82 8.16 5.16 9.301c-.6.179-1.2-.181-1.38-.721-.18-.601.18-1.2.72-1.381 4.26-1.26 11.28-1.02 15.72 1.621.539.3.719 1.02.419 1.56-.299.421-1.02.599-1.559.3z" />
-                        </svg>
-                        <span>{site.music.band}</span>
-                      </a>
-                    )}
-                    {site.music.soundcloud && (
-                      <a href={site.music.soundcloud} target="_blank" rel="noopener noreferrer" class="music-chip">
-                        <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true">
-                          <path d="M1.175 12.222c-.151 0-.273.124-.273.278v3.133c0 .153.122.277.273.277.152 0 .274-.124.274-.277V12.5c0-.154-.122-.278-.274-.278zm1.473-.746c-.182 0-.33.149-.33.334v4.063c0 .185.148.334.33.334.183 0 .33-.149.33-.334V11.81c0-.185-.147-.334-.33-.334zm1.585-1.106c-.205 0-.37.167-.37.375v5.09c0 .208.165.375.37.375s.37-.167.37-.375v-5.09c0-.208-.165-.375-.37-.375zm1.644-.672c-.226 0-.41.185-.41.414v5.724c0 .229.184.414.41.414s.41-.185.41-.414v-5.724c0-.229-.184-.414-.41-.414zm1.682-.455c-.242 0-.438.198-.438.443v6.153c0 .244.196.442.438.442s.438-.198.438-.442V9.686c0-.245-.196-.443-.438-.443zm1.693-.93c-.26 0-.47.213-.47.475v7.055c0 .263.21.475.47.475s.47-.212.47-.475V8.788c0-.262-.21-.475-.47-.475zm1.689-.729c-.276 0-.5.225-.5.503v7.768c0 .278.224.503.5.503s.5-.225.5-.503V8.087c0-.278-.224-.503-.5-.503zm9.503 3.438a3.91 3.91 0 0 0-1.564.324c-.321-3.133-2.966-5.573-6.182-5.573-.795 0-1.554.151-2.253.425-.266.105-.336.213-.336.422v9.124c0 .234.186.427.419.442h9.916c1.96 0 3.556-1.608 3.556-3.582 0-1.973-1.596-3.582-3.556-3.582z" />
-                        </svg>
-                        <span>SoundCloud</span>
-                      </a>
-                    )}
-                  </div>
-                )}
-              </div>
-            </div>
-          );
-        })}
-      </div>
-    </section>
-
-    {(site.education.length > 0 || (site.certifications?.length ?? 0) > 0 || site.skills.length > 0) && (
-      <section class="section split-three reveal">
-        {site.education.length > 0 && (
-          <div>
-            <div class="sec-head compact">
-              <span class="sec-num">04</span>
-              <div>
-                <p class="sec-kicker">ACADEMIC</p>
-                <h2>Education</h2>
-              </div>
-            </div>
-            {site.education.map((e) => (
-              <div class="edu-row">
-                <h3>{e['School Name']}</h3>
-                <p>{[e['Degree Name'], [e['Start Date'], e['End Date']].filter(Boolean).join(' – ')].filter(Boolean).join(' · ')}</p>
-              </div>
-            ))}
-          </div>
-        )}
-        {(site.certifications?.length ?? 0) > 0 && (
-          <div>
-            <div class="sec-head compact">
-              <span class="sec-num">05</span>
-              <div>
-                <p class="sec-kicker">CREDENTIALS</p>
-                <h2>Certifications</h2>
-              </div>
-            </div>
-            {site.certifications.map((cert) => (
-              <div class="cert-row">
-                {cert.logo && <img class="cert-logo" src={`${base}${cert.logo}`} alt="" />}
-                <div>
-                  <h3>{cert.url ? <a href={cert.url}>{cert.name}</a> : cert.name}</h3>
-                  {cert.issuer && <p>{cert.issuer}</p>}
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
-        {site.skills.length > 0 && (
-          <div>
-            <div class="sec-head compact">
-              <span class="sec-num">06</span>
-              <div>
-                <p class="sec-kicker">DISCIPLINES</p>
-                <h2>Skills</h2>
-              </div>
-            </div>
-            <div class="skills">
-              {site.skills.map((s) => <span>{s['Name']}</span>)}
-            </div>
-          </div>
-        )}
-      </section>
-    )}
-    <section id="contact" class="section contact reveal" data-liquid-host>
-      <canvas class="contact-liquid" data-liquid aria-hidden="true"></canvas>
-      <div class="sec-head">
-        <span class="sec-num">07</span>
-        <div>
-          <p class="sec-kicker">LET&rsquo;S TALK</p>
-          <h2>Contact</h2>
-        </div>
-      </div>
-      <div class="contact-grid">
-        <div class="contact-copy">
-          <p class="contact-lead">Building something, or thinking about it? Pick a time and let&rsquo;s talk it through.</p>
-          <div class="contact-links">
-            {links.filter(([label]) => label !== 'Book a call').map(([label, url]) => <a href={url}>{label} ↗</a>)}
-          </div>
-        </div>
-        {site.booking && (
-          <div class="contact-cal">
-            <iframe src={site.booking} title={`Book a call with ${site.name}`} loading="lazy"></iframe>
-            {site.links?.['Book a call'] && <a class="cal-open" href={site.links['Book a call']}>Open the booking page ↗</a>}
-          </div>
-        )}
-      </div>
-    </section>
+  <main id="main">
+    <Canvas site={site} />
   </main>
 
   <footer class="footer">
@@ -477,38 +195,6 @@ const favicon = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www
     import '../hero/vu-meter.js';
     import '../hero/liquid-storm.js';
 
-    // Mouse-tracked warm antique-gold specular sheen on venture cards
-    document.querySelectorAll('.glow-card').forEach((card) => {
-      card.addEventListener('pointermove', (e) => {
-        const r = card.getBoundingClientRect();
-        card.style.setProperty('--mx', `${e.clientX - r.left}px`);
-        card.style.setProperty('--my', `${e.clientY - r.top}px`);
-      });
-    });
-
-    // The pill nav: shown once past the hero; marks the section you are in; steps to the next or previous one
-    const hero = document.querySelector('.hero');
-    const pill = document.querySelector('[data-pill]');
-    if (hero && pill) {
-      new IntersectionObserver(([entry]) => pill.classList.toggle('visible', !entry.isIntersecting), { threshold: 0.12 }).observe(hero);
-      const links = [...pill.querySelectorAll('[data-sec]')];
-      const sections = links.map((a) => document.querySelector(a.getAttribute('href')));
-      const count = pill.querySelector('[data-count]');
-      let current = 0;
-      const mark = (i) => {
-        current = i;
-        links.forEach((a, k) => a.toggleAttribute('aria-current', k === i));
-        count.textContent = `${String(i + 1).padStart(2, '0')} / ${String(links.length).padStart(2, '0')}`;
-      };
-      const io = new IntersectionObserver((entries) => {
-        entries.forEach((e) => { if (e.isIntersecting) mark(sections.indexOf(e.target)); });
-      }, { rootMargin: '-45% 0px -50% 0px' });
-      sections.forEach((s) => s && io.observe(s));
-      pill.querySelectorAll('[data-step]').forEach((b) => b.addEventListener('click', () => {
-        const next = sections[Math.min(sections.length - 1, Math.max(0, current + Number(b.dataset.step)))];
-        next?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-      }));
-    }
   </script>
 
   <style>
@@ -536,35 +222,10 @@ const favicon = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www
     a:focus-visible { outline: 2px solid var(--gold); outline-offset: 3px; border-radius: 3px; }
     .wrap { max-width: 1180px; margin: 0 auto; padding: 0 clamp(18px, 4vw, 32px); }
 
-    /* The floating liquid-glass pill nav */
-    .pill-nav {
-      position: fixed; left: 50%; bottom: max(18px, env(safe-area-inset-bottom)); z-index: 60;
-      display: flex; align-items: center; gap: 2px; padding: 6px;
-      border-radius: 999px; isolation: isolate;
-      background: linear-gradient(160deg, rgba(255, 255, 255, .14), rgba(255, 255, 255, .03) 45%, rgba(255, 255, 255, .08)), rgba(12, 16, 24, .42);
-      backdrop-filter: blur(18px) saturate(1.7); -webkit-backdrop-filter: blur(18px) saturate(1.7);
-      box-shadow: inset 0 1px 0 rgba(255, 255, 255, .35), inset 0 -1px 0 rgba(255, 255, 255, .08), 0 14px 40px rgba(0, 0, 0, .5), 0 0 24px rgba(150, 170, 255, .12);
-      font-size: 13.5px; font-weight: 600; color: rgba(242, 236, 224, .88);
-      transform: translate(-50%, 140%); opacity: 0; visibility: hidden;
-      transition: transform .45s cubic-bezier(.2, .9, .25, 1.2), opacity .3s, visibility 0s .45s;
-    }
-    .pill-nav::before {                       /* an iridescent rim, like light caught in a glass edge */
-      content: ''; position: absolute; inset: 0; border-radius: inherit; padding: 1.2px; pointer-events: none; z-index: -1;
-      background: linear-gradient(120deg, rgba(155, 246, 255, .9), rgba(178, 141, 255, .7) 30%, rgba(255, 209, 102, .7) 55%, rgba(255, 122, 182, .7) 78%, rgba(122, 240, 255, .9));
-      -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude;
-    }
-    .pill-nav.visible { transform: translate(-50%, 0); opacity: 1; visibility: visible; transition: transform .45s cubic-bezier(.2, .9, .25, 1.2), opacity .3s; }
-    .pill-nav a, .pill-nav button { padding: 8px 14px; border-radius: 999px; text-decoration: none; color: inherit; transition: background .2s, color .2s; }
-    .pill-nav a:hover, .pill-nav button:hover { color: var(--gold); }
-    .pill-nav a[aria-current] { background: rgba(214, 180, 121, .2); color: var(--gold); box-shadow: inset 0 0 0 1px rgba(214, 180, 121, .35); }
-    .pill-crest { display: grid; place-items: center; width: 32px; height: 32px; padding: 0 !important; font-family: var(--display); font-size: 13px; color: #080b10 !important; background: linear-gradient(145deg, #ebd2a0, #b89151); }
-    .pill-count { display: inline-flex; align-items: center; gap: 2px; margin-left: 6px; padding-left: 8px; border-left: 1px solid rgba(242, 236, 224, .16); font-family: var(--mono); font-size: 11.5px; color: rgba(242, 236, 224, .7); }
-    .pill-count button { padding: 6px 9px; border: 0; background: none; font: inherit; font-size: 15px; cursor: pointer; }
-    .pill-cv { font-family: var(--mono); font-size: 11.5px; color: var(--gold) !important; }
 
     /* Liquid glass against a storm */
     .liquid-band { position: relative; height: 84vh; min-height: 520px; overflow: hidden; background: radial-gradient(120% 90% at 70% 30%, #3a3c42, #101216 70%); }
-    .liquid-band canvas, .contact-liquid { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+    .liquid-band canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
     .lb-copy { position: absolute; left: 6%; right: 6%; bottom: 9%; }
     .lb-kicker { margin: 0 0 14px; font-family: var(--mono); font-size: 11px; letter-spacing: .18em; color: rgba(242, 236, 224, .75); }
     .lb-line { margin: 0; max-width: 18ch; font-family: var(--display); font-size: clamp(2.6rem, 7.6vw, 7rem); line-height: 1.02; text-transform: uppercase; color: #ededed; }
@@ -587,7 +248,6 @@ const favicon = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www
     .lb-knob:focus-visible { outline: 2px solid #c4ccff; outline-offset: 6px; }
     @media (max-width: 720px) { .lb-knob { width: 64px; height: 64px; top: 16%; right: 5%; } .knob-cap { inset: 11px; } }
     .contact { position: relative; isolation: isolate; }
-    .contact-liquid { left: calc(50% - 50vw); width: 100vw; z-index: -1; opacity: .9; }
     .contact::before { content: ''; position: absolute; inset: 0 calc(50% - 50vw); z-index: -1; pointer-events: none;
       background: linear-gradient(90deg, rgba(8, 11, 16, .78), rgba(8, 11, 16, .35) 55%, rgba(8, 11, 16, .15)); }
 
@@ -602,11 +262,6 @@ const favicon = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www
     .cal-open { display: block; padding: 12px 16px; background: var(--surface); font-family: var(--mono); font-size: 12px; text-decoration: none; color: var(--gold); }
     .contact { padding-bottom: 120px; }
     @media (max-width: 860px) { .contact-grid { grid-template-columns: 1fr; } }
-    @media (max-width: 560px) {
-      .pill-count, .pill-cv, .pill-crest { display: none; }
-      .pill-nav { font-size: 12.5px; }
-      .pill-nav a { padding: 8px 11px; }
-    }
 
     /* Hero */
     .hero {
