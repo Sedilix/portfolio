@@ -2,7 +2,7 @@
 import site from '../data/site.json';
 import { base, span, monthYear } from '../lib.js';
 import BuildsCarousel from '../components/BuildsCarousel.astro';
-import FiveFootWay from '../components/FiveFootWay.astro';
+import GalleryRoom from '../components/GalleryRoom.astro';
 
 const current = site.projects.filter((p) => !p.archived);
 const past = site.projects.filter((p) => p.archived);
@@ -246,7 +246,7 @@ const favicon = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www
         </div>
       </div>
 
-      <FiveFootWay projects={current} />
+      <GalleryRoom projects={current} />
       <div id="builds-detail">
         <BuildsCarousel projects={current} />
       </div>
