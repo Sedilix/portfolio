@@ -1,7 +1,7 @@
 ---
 // Builds as a walk through an empty light room: screenshots of every build float along both sides in perspective.
 // Scroll (or the arrows) to walk; click a frame to fly up to it, then step frame to frame; Esc steps back.
-// Without JS or with reduced motion it stays hidden and the carousel below does the job.
+// Without JS or with reduced motion it stays hidden and a plain list of the builds stands in.
 import { existsSync } from 'node:fs';
 import { base } from '../lib.js';
 
@@ -15,7 +15,7 @@ const frames = projects.flatMap((p, pi) => [0, 1]
   .map((k) => ({
     src: `${base}art/frames/${p.slug}-${k}.webp`, project: pi, title: p.title,
     label: `${p.title} / ${(views[p.slug] ?? ['Hero', 'Inside'])[k]}`,
-    href: (p.bodyHtml && `${base}projects/${p.slug}.html`) || p.live || p.repo || '#builds-detail',
+    href: (p.bodyHtml && `${base}projects/${p.slug}.html`) || p.live || p.repo || '#builds',
     host: p.bodyHtml ? 'case study' : (p.live || p.repo || '').replace(/^https?:\/\/(www\.)?/, '').replace(/\/.*$/, ''),
   })));
 ---
@@ -49,6 +49,12 @@ const frames = projects.flatMap((p, pi) => [0, 1]
     </div>
   </div>
 </div>
+<ul class="room-list">
+  {projects.map((p) => {
+    const href = (p.bodyHtml && `${base}projects/${p.slug}.html`) || p.live || p.repo;
+    return <li>{href ? <a href={href}>{p.title}</a> : <b>{p.title}</b>} <span>{p.tagline}</span></li>;
+  })}
+</ul>
 
 <script>
   const room = document.querySelector('[data-room]');
@@ -134,6 +140,11 @@ const frames = projects.flatMap((p, pi) => [0, 1]
 
 <style>
   .room { display: none; }
+  .room.live + .room-list { display: none; }
+  .room-list { margin: 0; padding: 0; list-style: none; border-top: 1px solid var(--line); }
+  .room-list li { padding: 18px 0; border-bottom: 1px solid var(--line); display: grid; gap: 4px; }
+  .room-list a, .room-list b { font-family: var(--serif); font-size: 1.4rem; color: var(--fg); }
+  .room-list span { color: var(--muted); }
   .room.live {
     display: block; position: relative; height: calc(100vh + var(--n) * 34vh);
     width: 100vw; margin-left: calc(50% - 50vw); margin-top: 8px;

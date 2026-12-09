@@ -6,6 +6,11 @@ import GalleryRoom from '../components/GalleryRoom.astro';
 
 const current = site.projects.filter((p) => !p.archived);
 const past = site.projects.filter((p) => p.archived);
+// the startups in the Mamba MVP program, shaped like projects for the carousel
+const startups = (site.orgs?.['Mamba MVP']?.cohorts ?? []).map((c) => ({
+  slug: `mamba-${c.name.toLowerCase().replace(/\W+/g, '-')}`, title: c.name, tagline: c.tagline, area: c.area,
+  live: c.url, logo: c.logo, shot: c.shot, cohort: c.cohort, program: 'Mamba MVP',
+}));
 const now = site.positions[0];
 const founderGroups = Object.entries(
   site.positions
@@ -256,15 +261,25 @@ const favicon = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www
       </div>
 
       <GalleryRoom projects={current} />
-      <div id="builds-detail">
-        <BuildsCarousel projects={current} />
-      </div>
     </section>
+
+    {startups.length > 0 && (
+      <section id="startups" class="section">
+        <div class="sec-head reveal">
+          <span class="sec-num">02B</span>
+          <div>
+            <p class="sec-kicker">MAMBA MVP · TECHNICAL ADVISOR</p>
+            <h2>Startups</h2>
+          </div>
+        </div>
+        <BuildsCarousel projects={startups} noun="startup" />
+      </section>
+    )}
 
     {past.length > 0 && (
       <section class="section">
         <div class="sec-head reveal">
-          <span class="sec-num">02B</span>
+          <span class="sec-num">02C</span>
           <div>
             <p class="sec-kicker">ARCHIVED</p>
             <h2>Past Builds</h2>

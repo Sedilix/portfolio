@@ -1,7 +1,7 @@
 ---
 import { base } from '../lib.js';
 
-const { projects = [] } = Astro.props;
+const { projects = [], noun = 'build' } = Astro.props;   // projects, or anything shaped like one (startups)
 const host = (url) => { try { return new URL(url).hostname.replace(/^www\./, ''); } catch { return url; } };
 const page = (p) => p.bodyHtml && `${base}projects/${p.slug}.html`;
 
@@ -15,7 +15,7 @@ const themes = {
 ---
 <div class="builds-carousel" data-carousel>
   <div class="carousel-controls">
-    <div class="carousel-tabs" role="tablist" aria-label="Select build">
+    <div class="carousel-tabs" role="tablist" aria-label={`Select ${noun}`}>
       {projects.map((p, i) => (
         <button
           type="button"
@@ -30,16 +30,16 @@ const themes = {
       ))}
     </div>
     <div class="carousel-arrows">
-      <button type="button" class="c-arrow" data-prev aria-label="Previous build">←</button>
+      <button type="button" class="c-arrow" data-prev aria-label={`Previous ${noun}`}>←</button>
       <span class="c-counter" data-counter>01 / {String(projects.length).padStart(2, '0')}</span>
-      <button type="button" class="c-arrow" data-next aria-label="Next build">→</button>
+      <button type="button" class="c-arrow" data-next aria-label={`Next ${noun}`}>→</button>
     </div>
   </div>
 
   <div class="carousel-viewport" data-viewport>
     <div class="carousel-track" data-track>
       {projects.map((p, i) => {
-        const theme = themes[p.slug] ?? { cls: 'theme-default', label: 'BUILD' };
+        const theme = themes[p.slug] ?? { cls: 'theme-default', label: p.area ?? 'BUILD' };
         const primaryHref = page(p) || p.live || p.repo;
         return (
           <article class:list={['b-slide', theme.cls, { active: i === 0 }]} data-index={i}>
@@ -84,6 +84,15 @@ const themes = {
 
               <!-- Thematic visual stage tailored to each build -->
               <div class="slide-stage" aria-hidden="true">
+                {p.shot && (
+                  <div class="stage-shot">
+                    <div class="st-top">
+                      <span>{host(p.live)}</span>
+                      {p.cohort && <span class="st-pill amber">COHORT {p.cohort.replace(/\D/g, '')}</span>}
+                    </div>
+                    <img src={`${base}${p.shot}`} alt="" width="1120" height="700" loading="lazy" decoding="async" />
+                  </div>
+                )}
                 {p.slug === 'drape' && (
                   <div class="stage-drape">
                     <div class="st-top">
@@ -367,6 +376,9 @@ const themes = {
   .st-pill.mono { background: rgba(255, 255, 255, 0.1); color: #e4e4e7; border: 1px solid rgba(255, 255, 255, 0.22); }
   .st-pill.red { background: rgba(239, 68, 68, 0.18); color: #f87171; border: 1px solid rgba(239, 68, 68, 0.4); }
   .st-pill.amber { background: rgba(249, 115, 22, 0.18); color: #fb923c; border: 1px solid rgba(249, 115, 22, 0.4); }
+
+  .stage-shot img { display: block; width: 100%; height: auto; border-radius: 8px; }
+  .theme-default .slide-bg { background: radial-gradient(70% 90% at 85% 50%, rgba(249, 115, 22, 0.1), transparent 70%); }
 
   /* 01: Drape — Tailored Pinstripe & Lime Weather */
   .theme-drape { --slide-accent: #c7f74c; }
