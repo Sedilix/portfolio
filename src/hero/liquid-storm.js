@@ -2,7 +2,7 @@
 // carries a field of glass; invisible emitters pour it along slow paths so it flows into ribbons and loops that
 // curl, merge and break into droplets, and the cursor pushes and feeds it. The glass is drawn clear: you see it
 // by how it bends the storm behind it, by sharp white highlights, and by a faint colour fringe at its edges.
-// Plain WebGL2, no library. Any <canvas data-liquid> gets one; data-text paints that line into the storm so the
+// Plain WebGL2, no library. Any <canvas data-liquid> gets one; a [data-liquid-text] in its host is painted into the storm so the
 // glass bends it. Renders only on screen. Reduced motion: the simulation runs ahead silently and one frame is drawn.
 import { lightning, thunder } from './lightning.js';
 
@@ -91,7 +91,7 @@ const SHADERS = {
     }`,
 
   // the glass, drawn from the fluid's glass field: clear, refracting, with sharp highlights
-  display: `uniform sampler2D uDye, uSoft, uStorm, uText, uBolt; uniform vec2 softTexel; uniform float hasText, bolt;
+  display: `uniform sampler2D uDye, uSoft, uStorm, uText, uBolt; uniform vec2 softTexel; uniform float hasText, bolt, res;
     vec3 behind(vec2 uv) {
       vec3 c = texture(uStorm, uv).rgb;
       if (bolt > 0.) c += texture(uBolt, vec2(uv.x, 1. - uv.y)).rgb * 1.4;   // lightning, in the sky behind the glass
@@ -109,7 +109,7 @@ const SHADERS = {
       float mask = smoothstep(TH - w, TH + w, s);                        // a smooth, crisp liquid contour
       vec3 col = behind(vUv);
       if (mask > 0.) {
-        vec2 e = softTexel * 2.5;
+        vec2 e = softTexel * 2.5 * res;                                  // same physical size at any resolution
         vec2 g = vec2(H(vUv + vec2(e.x, 0.)) - H(vUv - vec2(e.x, 0.)), H(vUv + vec2(0., e.y)) - H(vUv - vec2(0., e.y)));
         vec3 n = normalize(vec3(-g * 4.5, 1.));
         float slope = 1. - n.z;
@@ -174,19 +174,23 @@ function start(canvas) {
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   };
 
-  // the headline, painted into a texture so the glass bends it
-  const text = canvas.dataset.text;
+  // the headline, painted into a texture so the glass bends it: drawn exactly where the page lays out its own
+  // (transparent) copy, line by line, so the two always match at any screen size and whatever sits around it
+  const lineEls = [...(canvas.closest('[data-liquid-host]') ?? document).querySelectorAll('[data-liquid-text] > span')];
+  const text = lineEls.length > 0;
   const textTex = gl.createTexture();
   const paintText = () => {
     if (!text) return;
     const c = Object.assign(document.createElement('canvas'), { width: canvas.width, height: canvas.height });
-    const x = c.getContext('2d'), lines = text.split('|');
-    const font = (px) => `400 ${Math.round(px)}px Anton, Impact, sans-serif`;
-    x.font = font(100);                                                   // fit the longest line to the width
-    const widest = Math.max(...lines.map((l) => x.measureText(l.trim().toUpperCase()).width));
-    const size = Math.min(c.height * 0.12, c.width / 11.5, (c.width * 0.88 * 100) / widest);
-    x.fillStyle = '#fff'; x.font = font(size);
-    lines.forEach((l, i) => x.fillText(l.trim().toUpperCase(), c.width * 0.06, c.height * 0.86 - (lines.length - 1 - i) * size * 1.05));
+    const x = c.getContext('2d'), box = canvas.getBoundingClientRect(), k = canvas.width / box.width;
+    const css = getComputedStyle(lineEls[0]);
+    x.font = `${css.fontWeight} ${parseFloat(css.fontSize) * k}px ${css.fontFamily}`;
+    x.fillStyle = '#fff'; x.textBaseline = 'alphabetic';
+    for (const el of lineEls) {
+      const r = el.getBoundingClientRect(), line = el.textContent.toUpperCase();
+      const ascent = x.measureText(line).fontBoundingBoxAscent;            // the line box starts one ascent above the baseline
+      x.fillText(line, (r.left - box.left) * k, (r.top - box.top) * k + ascent);
+    }
     tex(2, textTex);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, c);
@@ -203,14 +207,18 @@ function start(canvas) {
     gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
   };
 
-  let vel, dye, soft, pressure, div, curlF, storm, aspect = 1;
+  let res = 1, vel, dye, soft, pressure, div, curlF, storm, aspect = 1;
   const size = () => {
     const dpr = Math.min(devicePixelRatio, 2);
     canvas.width = Math.max(2, Math.round(canvas.clientWidth * dpr));
     canvas.height = Math.max(2, Math.round(canvas.clientHeight * dpr));
     aspect = canvas.width / canvas.height;
     const sim = (n) => (aspect >= 1 ? [Math.round(n * aspect), n] : [n, Math.round(n / aspect)]);   // n on the short side
-    const [sw, sh] = sim(144), [dw, dh] = sim(innerWidth < 720 ? 420 : 640);
+    // the glass field gets sharper on big and dense screens; res keeps blur and slopes the same physical size
+    const short = Math.min(canvas.width, canvas.height), base = innerWidth < 720 ? 420 : 640;
+    const dyeShort = Math.round(Math.max(base, Math.min(1024, short * 0.62)));
+    res = dyeShort / base;
+    const [sw, sh] = sim(144), [dw, dh] = sim(dyeShort);
     vel = pair(sw, sh); pressure = pair(sw, sh); div = fbo(sw, sh); curlF = fbo(sw, sh);
     dye = pair(dw, dh); soft = pair(Math.round(dw / 2), Math.round(dh / 2));
     storm = fbo(canvas.width, canvas.height);
@@ -283,7 +291,7 @@ function start(canvas) {
     };
   });
 
-  // the thunder volume knob, if the page has one: drag up/down, scroll, or arrow keys
+  // the thunder volume knob, if the page has one: drag (up or right raises it), scroll, arrow keys; double-click mutes
   const knob = host.querySelector('[data-knob]');
   if (knob) {
     const fill = knob.querySelector('[data-knob-fill]'), label = knob.querySelector('[data-knob-val]');
@@ -298,11 +306,34 @@ function start(canvas) {
       boom.setVolume(vol);
       try { localStorage.setItem('thunder-volume', String(vol)); } catch {}
     };
-    let drag = null;
-    knob.addEventListener('pointerdown', (e) => { e.stopPropagation(); knob.setPointerCapture(e.pointerId); drag = { y: e.clientY, v: vol }; });
-    knob.addEventListener('pointermove', (e) => { if (drag) set(drag.v + (drag.y - e.clientY) / 160); });
-    knob.addEventListener('pointerup', () => { drag = null; });
-    knob.addEventListener('wheel', (e) => { e.preventDefault(); set(vol - Math.sign(e.deltaY) * 0.05); }, { passive: false });
+    let drag = null, before = 0.5, hoverAt = 0;
+    const end = (e) => {
+      if (!drag) return;
+      if (e?.pointerId !== undefined && knob.hasPointerCapture(e.pointerId)) knob.releasePointerCapture(e.pointerId);
+      drag = null; knob.classList.remove('grabbing'); document.documentElement.classList.remove('knob-grabbing');
+    };
+    knob.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0) return;
+      e.preventDefault(); e.stopPropagation(); knob.focus({ preventScroll: true });
+      knob.setPointerCapture(e.pointerId);
+      drag = { x: e.clientX, y: e.clientY, v: vol };
+      knob.classList.add('grabbing'); document.documentElement.classList.add('knob-grabbing');
+    });
+    knob.addEventListener('pointermove', (e) => {
+      if (!drag) return;
+      if (!(e.buttons & 1)) return end(e);                                // the button came up somewhere we never heard about
+      set(drag.v + ((drag.y - e.clientY) + (e.clientX - drag.x)) / 180);
+    });
+    ['pointerup', 'pointercancel', 'lostpointercapture'].forEach((t) => knob.addEventListener(t, end));
+    addEventListener('blur', () => end());
+    knob.addEventListener('dragstart', (e) => e.preventDefault());
+    knob.addEventListener('dblclick', () => { if (vol) { before = vol; set(0); } else set(before || 0.5); });
+    knob.addEventListener('pointerenter', () => { hoverAt = performance.now(); });
+    knob.addEventListener('wheel', (e) => {
+      if (performance.now() - hoverAt < 350) return;                     // just passing over while scrolling the page
+      e.preventDefault();
+      set(vol - (e.deltaMode ? e.deltaY * 16 : e.deltaY) / 900);         // smooth on trackpads, sensible on wheels
+    }, { passive: false });
     knob.addEventListener('keydown', (e) => {
       const step = { ArrowUp: 0.05, ArrowRight: 0.05, ArrowDown: -0.05, ArrowLeft: -0.05, PageUp: 0.2, PageDown: -0.2 }[e.key];
       if (step) { e.preventDefault(); set(vol + step); }
@@ -319,7 +350,7 @@ function start(canvas) {
   };
   const display = () => {
     let u = use('blur');
-    const k = 3.0;                                                        // blur spread, in soft-field texels
+    const k = 3.0 * res;                                                  // blur spread, in soft-field texels
     gl.uniform2fv(u.texel, soft.texel);
     gl.uniform1i(u.uTexture, tex(0, dye.read.t)); gl.uniform2f(u.dir, soft.texel[0] * k, 0); blit(soft.write); soft.swap();
     gl.uniform1i(u.uTexture, tex(0, soft.read.t)); gl.uniform2f(u.dir, 0, soft.texel[1] * k); blit(soft.write); soft.swap();
@@ -327,7 +358,7 @@ function start(canvas) {
     gl.uniform2fv(u.texel, dye.texel); gl.uniform2fv(u.softTexel, soft.texel);
     gl.uniform1i(u.uDye, tex(0, dye.read.t)); gl.uniform1i(u.uSoft, tex(3, soft.read.t)); gl.uniform1i(u.uStorm, tex(1, storm.t));
     if (text) gl.uniform1i(u.uText, tex(2, textTex));
-    gl.uniform1f(u.hasText, text ? 1 : 0);
+    gl.uniform1f(u.hasText, text ? 1 : 0); gl.uniform1f(u.res, res);
     gl.uniform1f(u.bolt, bolt); if (bolt > 0) gl.uniform1i(u.uBolt, tex(4, boltTex));
     blit(null);
   };
