@@ -56,8 +56,8 @@ const summary = site.music?.band && site.music?.spotify && site.summary.includes
           <div class="f-body">
             {f.kind === 'intro' && (
               <div class="intro" data-intro>
-                <h2 class="i-name"><span class="sr">{site.name}</span><span aria-hidden="true" data-type={site.name}>{site.name}</span></h2>
-                <p class="i-sub"><span class="sr">Builder &amp; founder, Singapore</span><span aria-hidden="true" data-type="Builder & founder, Singapore">Builder &amp; founder, Singapore</span></p>
+                <h2 class="i-name" aria-label={site.name}><span aria-hidden="true" data-type={site.name}>{site.name}</span></h2>
+                <p class="i-sub" aria-label="Builder & founder, Singapore"><span aria-hidden="true" data-type="Builder & founder, Singapore">Builder &amp; founder, Singapore</span></p>
               </div>
             )}
 
@@ -155,7 +155,9 @@ const summary = site.music?.band && site.music?.spotify && site.summary.includes
     </div>
 
     <nav class="bar" aria-label="Portfolio chapters">
-      {chapters.map((c, i) => <button type="button" data-chapter-btn={i}>{c.name}</button>)}
+      <span class="bar-chapters">
+        {chapters.map((c, i) => <button type="button" data-chapter-btn={i}>{c.name}</button>)}
+      </span>
       <span class="bar-step">
         <button type="button" data-step="-1" aria-label="Previous frame">‹</button>
         <span data-count aria-live="polite">1 / 1</span>
@@ -206,11 +208,15 @@ const summary = site.music?.band && site.music?.spotify && site.summary.includes
         frames.forEach((el, k) => el.classList.toggle('focus', k === i));
         const c = chapterOf[i];
         crumb.textContent = c < 0 ? 'Portfolio' : buttons[c].textContent;
-        buttons.forEach((b, k) => b.toggleAttribute('aria-current', k === c));
+        buttons.forEach((b, k) => {
+          b.toggleAttribute('aria-current', k === c);
+          if (k === c && innerWidth <= 720) b.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' });
+        });
         const mine = chapterOf.map((x, k) => [x, k]).filter(([x]) => x === c).map(([, k]) => k);
         count.textContent = c < 0 ? `– / –` : `${mine.indexOf(i) + 1} / ${mine.length}`;
+        if (i >= 1 && !world.classList.contains('typed')) finishIntro();
         if (i >= 1 && !seen() && howtoAt < 0) { howto.hidden = false; howtoAt = i; }   // once, on the first frame after the intro
-        if (howtoAt >= 0 && Math.abs(i - howtoAt) >= 2 && !howto.hidden) dismiss();   // moving on counts as got it
+        if (howtoAt >= 0 && Math.abs(i - howtoAt) >= 1 && !howto.hidden) dismiss();   // moving on counts as got it
       }
     };
     const tick = () => {
@@ -255,48 +261,79 @@ const summary = site.music?.band && site.music?.spotify && site.summary.includes
     world.querySelector('[data-help]').addEventListener('click', () => { howto.hidden = !howto.hidden; });
 
     // ---- cursors: mine works the canvas, yours follows you ----
-    const moveBen = (x, y, ms = 1100) => { ben.style.transitionDuration = `${ms}ms`; ben.style.transform = `translate(${x}px, ${y}px)`; };
+    const moveBen = (x, y, ms = 1100) => {
+      const maxX = Math.max(8, stage.clientWidth - 78);
+      const cx = Math.max(8, Math.min(maxX, x));
+      ben.style.transitionDuration = `${ms}ms`;
+      ben.style.transform = `translate(${cx}px, ${y}px)`;
+    };
     const idleBen = () => {
       const el = frames[at]; if (!el || !pinned()) return;
       const s = stage.getBoundingClientRect(), r = el.querySelector('.f-body').getBoundingClientRect();
-      moveBen(r.right - s.left + 6 + Math.random() * 40, r.bottom - s.top - 30 + Math.random() * 60);
+      // Stay in the upper-right margin beside the frame so the cursor pill never overlaps bottom captions or Visit links
+      const maxX = Math.max(0, s.width - 88);
+      const tx = Math.min(maxX, r.right - s.left + 12 + Math.random() * 28);
+      const ty = Math.max(48, r.top - s.top + 18 + Math.random() * Math.min(90, r.height * 0.35));
+      moveBen(tx, ty);
     };
     setInterval(() => { if (world.classList.contains('typed')) idleBen(); }, 2600);
     if (matchMedia('(pointer: fine)').matches) {
       stage.addEventListener('pointermove', (e) => { const s = stage.getBoundingClientRect(); you.style.opacity = '1'; you.style.transform = `translate(${e.clientX - s.left + 14}px, ${e.clientY - s.top + 16}px)`; });
       stage.addEventListener('pointerleave', () => { you.style.opacity = '0'; });
     }
+    // Horizontal touch swipe between frames on phones/tablets
+    let swX = 0, swY = 0;
+    stage.addEventListener('touchstart', (e) => { if (e.touches.length === 1) { swX = e.touches[0].clientX; swY = e.touches[0].clientY; } }, { passive: true });
+    stage.addEventListener('touchend', (e) => {
+      if (e.changedTouches.length !== 1) return;
+      const dx = e.changedTouches[0].clientX - swX, dy = e.changedTouches[0].clientY - swY;
+      if (Math.abs(dx) > 48 && Math.abs(dx) > Math.abs(dy) * 1.2) go(Math.round(target) + (dx < 0 ? 1 : -1));
+    }, { passive: true });
 
     // ---- the intro: a frame is dragged out, then my name types itself in ----
     const intro = frames[0], dims = intro.querySelector('[data-dims]');
     const typed = [...intro.querySelectorAll('[data-type]')];
+    let introStarted = false;
     typed.forEach((el) => { el.textContent = ''; });
+    const finishIntro = () => {
+      introStarted = true;
+      intro.classList.add('drawn');
+      const r = intro.querySelector('.f-body').getBoundingClientRect();
+      if (r.width > 0) dims.textContent = `${Math.round(r.width)} × ${Math.round(r.height)}`;
+      typed.forEach((el) => { el.classList.remove('typing'); el.textContent = el.dataset.type; });
+      typed[1]?.classList.add('caret');
+      world.classList.add('playing', 'typed');
+    };
     const typeInto = (el, text, ms) => new Promise((done) => {
       el.classList.add('typing');
       let k = 0;
       const t = setInterval(() => { el.textContent = text.slice(0, ++k); if (k >= text.length) { clearInterval(t); el.classList.remove('typing'); done(); } }, ms);
     });
     const play = async () => {
+      if (introStarted) return;
+      introStarted = true;
       const s = stage.getBoundingClientRect(), r = intro.querySelector('.f-body').getBoundingClientRect();
       moveBen(r.left - s.left, r.top - s.top, 0);
       world.classList.add('playing');
-      await new Promise((ok) => setTimeout(ok, 350));
+      await new Promise((ok) => setTimeout(ok, 100));
       intro.classList.add('drawn');                                         // the frame is dragged out with the cursor
-      moveBen(r.right - s.left, r.bottom - s.top, 800);
+      moveBen(r.right - s.left, r.bottom - s.top, 650);
       const t0 = performance.now(), W = Math.round(r.width), H = Math.round(r.height);
       await new Promise((ok) => requestAnimationFrame(function grow(now) {
-        const k = Math.min(1, (now - t0) / 800), e = 1 - (1 - k) ** 3;
+        const k = Math.min(1, (now - t0) / 650), e = 1 - (1 - k) ** 3;
         dims.textContent = `${Math.round(W * e)} × ${Math.round(H * e)}`;
         k < 1 ? requestAnimationFrame(grow) : ok();
       }));
-      await new Promise((ok) => setTimeout(ok, 250));
-      await typeInto(typed[0], typed[0].dataset.type, 85);
-      await new Promise((ok) => setTimeout(ok, 220));
-      await typeInto(typed[1], typed[1].dataset.type, 38);
+      if (world.classList.contains('typed')) return;
+      await new Promise((ok) => setTimeout(ok, 120));
+      await typeInto(typed[0], typed[0].dataset.type, 55);
+      await new Promise((ok) => setTimeout(ok, 120));
+      await typeInto(typed[1], typed[1].dataset.type, 24);
       typed[1].classList.add('caret');
       world.classList.add('typed');
+      idleBen();
     };
-    const io = new IntersectionObserver(([e]) => { if (e.isIntersecting) { io.disconnect(); play(); } }, { threshold: 0.6 });
+    const io = new IntersectionObserver(([e]) => { if (e.isIntersecting) { io.disconnect(); play(); } }, { threshold: 0.2 });
     io.observe(intro);
 
     stage.addEventListener('scroll', () => { stage.scrollTop = 0; stage.scrollLeft = 0; });
@@ -315,8 +352,9 @@ const summary = site.music?.band && site.music?.spotify && site.summary.includes
 
 <style>
   .world {
-    --blue: #2f80ff; --ink: #18191d; --sub: #6d717c; --paper: #f3f3f2;
+    --blue: #2f80ff; --ink: #18191d; --sub: #525661; --muted-label: #646975; --paper: #f3f3f2;
     position: relative; background: var(--paper); color: var(--ink); font-family: var(--mono);
+    box-shadow: inset 0 1px 0 rgba(0, 0, 0, .08);
   }
   .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
@@ -327,7 +365,7 @@ const summary = site.music?.band && site.music?.spotify && site.summary.includes
   .f-body { position: relative; overflow: hidden; background: #fff; box-shadow: 0 1px 2px rgba(0, 0, 0, .05), 0 24px 60px rgba(20, 24, 32, .1); container-type: inline-size; }
   .f-pic .f-body { aspect-ratio: 16 / 10; }
   .f-text .f-body { min-height: 360px; }
-  .f-label { position: absolute; left: 0; bottom: calc(100% + calc(8px * var(--k, 1))); margin: 0; font-size: calc(12px * var(--k, 1)); font-weight: 500; color: #9a9ea8; white-space: nowrap; }
+  .f-label { position: absolute; left: 0; bottom: calc(100% + calc(8px * var(--k, 1))); margin: 0; font-size: calc(12px * var(--k, 1)); font-weight: 500; color: var(--muted-label); white-space: nowrap; }
   .f-foot { position: absolute; left: 0; right: 0; top: calc(100% + calc(12px * var(--k, 1))); margin: 0; display: flex; flex-wrap: wrap; gap: calc(6px * var(--k, 1)) calc(18px * var(--k, 1)); align-items: baseline; font-size: calc(13px * var(--k, 1)); color: var(--sub); }
   .f-cap { flex: 1 1 280px; max-width: 70ch; }
   .f-foot a { color: var(--ink); text-decoration: none; font-weight: 600; white-space: nowrap; }
@@ -349,7 +387,7 @@ const summary = site.music?.band && site.music?.spotify && site.summary.includes
   .world.live .frame:not(.focus) .f-foot { opacity: 0; pointer-events: none; }
   .f-foot { transition: opacity .3s; }
 
-  .world.live .crumb { display: block; position: absolute; left: calc(28px * var(--k, 1)); top: calc(22px * var(--k, 1)); margin: 0; font-size: calc(13px * var(--k, 1)); color: #9a9ea8; z-index: 3; }
+  .world.live .crumb { display: block; position: absolute; left: calc(28px * var(--k, 1)); top: calc(22px * var(--k, 1)); margin: 0; font-size: calc(13px * var(--k, 1)); color: var(--muted-label); z-index: 3; }
   .crumb b { color: var(--ink); font-weight: 600; }
 
   /* intro: the frame is dragged out from its corner, then the name types in with a caret */
@@ -372,7 +410,7 @@ const summary = site.music?.band && site.music?.spotify && site.summary.includes
   .logo-card img { max-width: 44%; max-height: 40%; object-fit: contain; }
 
   /* text frames */
-  .t-kicker { margin: 0 0 1.2em; font-size: max(11px, 1.019cqw); font-weight: 600; letter-spacing: .14em; text-transform: uppercase; color: #9a9ea8; }
+  .t-kicker { margin: 0 0 1.2em; font-size: max(11px, 1.019cqw); font-weight: 600; letter-spacing: .14em; text-transform: uppercase; color: var(--muted-label); }
   .profile { display: grid; grid-template-rows: 1fr auto; height: 100%; }
   .profile img { width: 100%; height: 100%; min-height: 0; object-fit: cover; filter: grayscale(1) contrast(1.05); }
   .profile-cap { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 4cqw 5cqw; }
@@ -418,10 +456,15 @@ const summary = site.music?.band && site.music?.spotify && site.summary.includes
   .world.live .c-you { opacity: 0; transition: opacity .3s; }
   .c-you em { background: #f26b1d; }
 
-  /* how this works */
+  /* how this works: anchored unobtrusively near the dock so it never blocks the portrait or story */
   .world.live .howto:not([hidden]) {
-    display: block; position: absolute; z-index: 5; left: 50%; top: 47%; transform: translate(-50%, -50%) rotate(-1.5deg); width: min(calc(330px * var(--k, 1)), 86vw);
-    padding: calc(20px * var(--k, 1)) calc(22px * var(--k, 1)) calc(18px * var(--k, 1)); background: #fff; border-radius: calc(12px * var(--k, 1)); box-shadow: 0 calc(30px * var(--k, 1)) calc(70px * var(--k, 1)) rgba(20, 24, 32, .22); font-size: calc(13.5px * var(--k, 1)); line-height: 1.5; color: #3a3d46;
+    display: block; position: absolute; z-index: 6;
+    right: calc(28px * var(--k, 1)); bottom: calc(82px * var(--k, 1));
+    width: min(calc(300px * var(--k, 1)), calc(100vw - 32px));
+    padding: calc(16px * var(--k, 1)) calc(18px * var(--k, 1)) calc(14px * var(--k, 1));
+    background: #fff; border: 1px solid rgba(24, 25, 29, .08); border-radius: calc(12px * var(--k, 1));
+    box-shadow: 0 calc(20px * var(--k, 1)) calc(50px * var(--k, 1)) rgba(20, 24, 32, .16);
+    font-size: calc(13px * var(--k, 1)); line-height: 1.48; color: #3a3d46;
   }
   .howto p { margin: 0 0 calc(8px * var(--k, 1)); }
   .howto-title { font-size: calc(16px * var(--k, 1)); font-weight: 600; color: var(--ink); }
@@ -433,16 +476,21 @@ const summary = site.music?.band && site.music?.spotify && site.summary.includes
     display: flex; align-items: center; gap: calc(2px * var(--k, 1)); position: absolute; z-index: 5; left: 50%; bottom: calc(22px * var(--k, 1)); transform: translateX(-50%);
     padding: calc(4px * var(--k, 1)); border-radius: calc(12px * var(--k, 1)); background: #fff; box-shadow: 0 1px calc(2px * var(--k, 1)) rgba(0, 0, 0, .06), 0 calc(12px * var(--k, 1)) calc(30px * var(--k, 1)) rgba(20, 24, 32, .12); max-width: calc(100vw - calc(24px * var(--k, 1)));
   }
-  .bar button { padding: calc(7px * var(--k, 1)) calc(11px * var(--k, 1)); border: 0; border-radius: calc(8px * var(--k, 1)); background: none; font: 600 calc(12.5px * var(--k, 1)) var(--mono); color: var(--ink); cursor: pointer; white-space: nowrap; }
+  .bar-chapters { display: flex; align-items: center; gap: calc(2px * var(--k, 1)); overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+  .bar-chapters::-webkit-scrollbar { display: none; }
+  .bar button { padding: calc(7px * var(--k, 1)) calc(11px * var(--k, 1)); border: 0; border-radius: calc(8px * var(--k, 1)); background: none; font: 600 calc(12.5px * var(--k, 1)) var(--mono); color: var(--ink); cursor: pointer; white-space: nowrap; flex: none; }
   .bar button:hover { background: #f1f1f0; }
   .bar button[aria-current] { background: var(--blue); color: #fff; }
-  .bar-step { display: flex; align-items: center; margin-left: calc(6px * var(--k, 1)); padding-left: calc(6px * var(--k, 1)); border-left: 1px solid #ececec; font-size: calc(12px * var(--k, 1)); color: var(--sub); }
+  .bar-step { display: flex; align-items: center; flex: none; margin-left: calc(6px * var(--k, 1)); padding-left: calc(6px * var(--k, 1)); border-left: 1px solid #ececec; font-size: calc(12px * var(--k, 1)); color: var(--sub); }
   .bar-step span { min-width: calc(44px * var(--k, 1)); text-align: center; }
   .bar button:focus-visible, .f-foot a:focus-visible, .chips a:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
 
   @media (max-width: 720px) {
-    .bar [data-chapter-btn] { display: none; }
-    .bar [data-chapter-btn][aria-current] { display: block; }
+    .world.live .bar { max-width: calc(100vw - 16px); bottom: 14px; }
+    .bar button { padding: 6px 9px; font-size: 11.5px; }
+    .bar-step { margin-left: 4px; padding-left: 4px; }
+    .bar-step span { min-width: 34px; font-size: 11px; }
+    .world.live .howto:not([hidden]) { right: auto; left: 50%; transform: translateX(-50%); bottom: 68px; }
     .profile-cap span { display: none; }
     .now li { flex-direction: column; gap: 2px; }
     .now li span { text-align: left; }
