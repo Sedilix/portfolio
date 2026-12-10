@@ -283,6 +283,7 @@ function start(canvas) {
   host.addEventListener('pointerleave', () => { mouse = null; });
   host.addEventListener('pointerdown', (e) => {                           // a click: lightning strikes there
     if (still || e.target.closest('[data-knob], a, button, input, iframe')) return;
+    boom.warm?.();
     const r = canvas.getBoundingClientRect(), u = (e.clientX - r.left) / r.width, v = 1 - (e.clientY - r.top) / r.height;
     sky.strike(u, v).onStroke = (s) => {
       boom.play(u * 2 - 1, s.strokes);
