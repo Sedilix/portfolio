@@ -185,22 +185,23 @@ export function lightning() {
   return { canvas, resize, strike, draw, get active() { return strikes.length > 0; } };
 }
 
-// ---- thunder: multi-layered procedural Web Audio thunder (zero audio files) ----
-// 1. Electrostatic air-rip & return-stroke snaps (bandpassed crack + high-frequency spark)
-// 2. Physical N-wave sub-bass shockwave (115 Hz -> 34 Hz pressure thump)
-// 3. Wide decorrelated stereo rolling rumble (dual independent brown-noise channels + cloud-echo convolver)
-// 4. Master DynamicsCompressor + gentle soft-clipper so overlapping strikes hit hard without clipping
+// ---- thunder: realistic multi-layered Web Audio thunder (zero audio files) ----
+// 1. Electrostatic air-rip & return-stroke snap (brief sharp crack that never ducks the boom)
+// 2. Heavy N-wave pressure boom (95 -> 26 Hz sub drop + warm low-end body)
+// 3. Multi-peaked 5-7s stereo rolling rumble (staggered channel echoes + +7 dB low-shelf EQ + 3.2s cloud reverb)
 export function thunder() {
-  let ac, master, bus, dryBus, wetBus, white, brown, volume = 0.5;
+  let ac, master, dryBus, wetBus, rumbleEq, white, pink, brown, volume = 0.5;
 
   const softClipCurve = () => {
     const n = 256, curve = new Float32Array(n);
     for (let i = 0; i < n; i++) {
       const x = (i * 2) / (n - 1) - 1;
-      curve[i] = Math.tanh(x * 1.45);
+      curve[i] = Math.tanh(x * 1.65);
     }
     return curve;
   };
+
+  const gainFor = (v) => (v <= 0 ? 0 : Math.pow(v, 1.4) * 1.25);
 
   const ready = () => {
     if (!ac) {
@@ -210,36 +211,51 @@ export function thunder() {
       const sr = ac.sampleRate;
 
       master = ac.createGain();
-      master.gain.value = volume ** 2;
+      master.gain.value = gainFor(volume);
       master.connect(ac.destination);
 
-      const comp = ac.createDynamicsCompressor();
-      comp.threshold.value = -12;
-      comp.knee.value = 14;
-      comp.ratio.value = 4.5;
-      comp.attack.value = 0.002;
-      comp.release.value = 0.22;
+      // Transparent peak limiter so cracks never duck the low-end boom
+      const limiter = ac.createDynamicsCompressor();
+      limiter.threshold.value = -3;
+      limiter.knee.value = 6;
+      limiter.ratio.value = 12;
+      limiter.attack.value = 0.001;
+      limiter.release.value = 0.16;
 
       const sat = ac.createWaveShaper();
       sat.curve = softClipCurve();
       sat.oversample = '2x';
-      sat.connect(comp).connect(master);
+      sat.connect(limiter).connect(master);
 
-      bus = sat;
       dryBus = ac.createGain();
-      dryBus.gain.value = 0.92;
-      dryBus.connect(bus);
+      dryBus.gain.value = 0.95;
+      dryBus.connect(sat);
 
-      // Synthetic 2.4s stereo cloud-diffraction impulse response (progressively darker tail)
-      const irLen = Math.round(2.4 * sr);
+      // Dedicated low-end boom & rumble EQ (+7 dB @ 120 Hz shelf, +5 dB @ 65 Hz resonance)
+      const shelf = ac.createBiquadFilter();
+      shelf.type = 'lowshelf';
+      shelf.frequency.value = 120;
+      shelf.gain.value = 7.0;
+
+      const peak = ac.createBiquadFilter();
+      peak.type = 'peaking';
+      peak.frequency.value = 65;
+      peak.Q.value = 0.85;
+      peak.gain.value = 5.5;
+
+      rumbleEq = shelf;
+      shelf.connect(peak).connect(sat);
+
+      // 3.2s stereo dark cloud-diffraction impulse response
+      const irLen = Math.round(3.2 * sr);
       const ir = ac.createBuffer(2, irLen, sr);
       for (let ch = 0; ch < 2; ch++) {
         const d = ir.getChannelData(ch);
         let lp = 0;
         for (let i = 0; i < irLen; i++) {
           const t = i / sr;
-          const env = Math.exp(-t * 1.55) * (0.65 + 0.35 * Math.sin(t * 9.0 + ch * 1.7));
-          const damp = 0.04 + 0.28 * Math.exp(-t * 1.9);
+          const env = Math.exp(-t * 1.15) * (0.62 + 0.38 * Math.sin(t * 7.5 + ch * 1.9));
+          const damp = 0.025 + 0.18 * Math.exp(-t * 1.4);
           lp += damp * ((Math.random() * 2 - 1) - lp);
           d[i] = lp * env;
         }
@@ -247,8 +263,8 @@ export function thunder() {
       const conv = ac.createConvolver();
       conv.buffer = ir;
       wetBus = ac.createGain();
-      wetBus.gain.value = 0.34;
-      conv.connect(wetBus).connect(bus);
+      wetBus.gain.value = 0.45;
+      conv.connect(wetBus).connect(sat);
       dryBus._reverb = conv;
 
       const buf = (sec, fill) => {
@@ -259,11 +275,26 @@ export function thunder() {
       white = buf(0.8, (d) => {
         for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
       });
+      // Paul Kellet pink noise for rich mid-low rumble body (60-250 Hz)
+      pink = buf(10, (d) => {
+        let b0 = 0, b1 = 0, b2 = 0, b3 = 0, b4 = 0, b5 = 0, b6 = 0;
+        for (let i = 0; i < d.length; i++) {
+          const w = Math.random() * 2 - 1;
+          b0 = 0.99886 * b0 + w * 0.0555179;
+          b1 = 0.99332 * b1 + w * 0.0750759;
+          b2 = 0.96900 * b2 + w * 0.1538520;
+          b3 = 0.86650 * b3 + w * 0.3104856;
+          b4 = 0.55000 * b4 + w * 0.5329522;
+          b5 = -0.7616 * b5 - w * 0.0168980;
+          d[i] = Math.max(-1, Math.min(1, (b0 + b1 + b2 + b3 + b4 + b5 + b6 + w * 0.5362) * 0.13));
+          b6 = w * 0.115926;
+        }
+      });
       brown = buf(12, (d) => {
         let l = 0;
         for (let i = 0; i < d.length; i++) {
-          l = (l + 0.022 * (Math.random() * 2 - 1)) / 1.02;
-          d[i] = Math.max(-1, Math.min(1, l * 3.8));
+          l = (l + 0.028 * (Math.random() * 2 - 1)) / 1.022;
+          d[i] = Math.max(-1, Math.min(1, l * 4.2));
         }
       });
     }
@@ -271,60 +302,92 @@ export function thunder() {
     return ac;
   };
 
-  // Sharp electrostatic snap + return-stroke mid-crack
+  // Sharp electrostatic snap + return-stroke crack
   const snap = (at, out, power, isMain) => {
-    // 1. High-voltage leader sizzle / air tear
     const sSrc = ac.createBufferSource();
     const sBp = ac.createBiquadFilter();
     const sG = ac.createGain();
     sSrc.buffer = white;
     sBp.type = 'bandpass';
-    sBp.frequency.setValueAtTime(3400 + Math.random() * 2800, at);
-    sBp.Q.value = 1.1;
+    sBp.frequency.setValueAtTime(3200 + Math.random() * 2400, at);
+    sBp.Q.value = 1.0;
     sG.gain.setValueAtTime(0, at);
-    sG.gain.linearRampToValueAtTime(power * 0.48, at + 0.0015);
-    sG.gain.exponentialRampToValueAtTime(0.001, at + 0.065 + Math.random() * 0.06);
+    sG.gain.linearRampToValueAtTime(power * 0.34, at + 0.0015);
+    sG.gain.exponentialRampToValueAtTime(0.001, at + 0.055 + Math.random() * 0.05);
     sSrc.connect(sBp).connect(sG).connect(out);
     sSrc.start(at, Math.random() * 0.25);
-    sSrc.stop(at + 0.16);
+    sSrc.stop(at + 0.14);
 
-    // 2. Crisp thunderclap crack (fuller body than pure highpass)
     const cSrc = ac.createBufferSource();
     const cBp = ac.createBiquadFilter();
     const cG = ac.createGain();
     cSrc.buffer = white;
     cBp.type = 'bandpass';
-    cBp.frequency.setValueAtTime(850 + Math.random() * 900, at);
-    cBp.frequency.exponentialRampToValueAtTime(220, at + 0.22);
-    cBp.Q.value = 0.7;
+    cBp.frequency.setValueAtTime(680 + Math.random() * 650, at);
+    cBp.frequency.exponentialRampToValueAtTime(140, at + 0.24);
+    cBp.Q.value = 0.65;
     cG.gain.setValueAtTime(0, at);
-    cG.gain.linearRampToValueAtTime(power * 0.85, at + 0.0025);
-    cG.gain.exponentialRampToValueAtTime(0.001, at + 0.26 + Math.random() * 0.22);
+    cG.gain.linearRampToValueAtTime(power * 0.62, at + 0.003);
+    cG.gain.exponentialRampToValueAtTime(0.001, at + 0.28 + Math.random() * 0.18);
     cSrc.connect(cBp).connect(cG).connect(out);
     cSrc.start(at, Math.random() * 0.25);
-    cSrc.stop(at + 0.55);
+    cSrc.stop(at + 0.52);
 
-    // 3. Physical N-wave sub-bass shockwave thump on main/strong strokes
-    if (isMain || power > 0.55) {
+    if (isMain || power > 0.5) {
       const osc = ac.createOscillator();
       const oG = ac.createGain();
-      osc.type = 'triangle';
-      osc.frequency.setValueAtTime(115 + Math.random() * 25, at);
-      osc.frequency.exponentialRampToValueAtTime(34, at + 0.16);
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(98 + Math.random() * 22, at);
+      osc.frequency.exponentialRampToValueAtTime(26, at + 0.28);
       oG.gain.setValueAtTime(0, at);
-      oG.gain.linearRampToValueAtTime(power * 0.65, at + 0.004);
-      oG.gain.exponentialRampToValueAtTime(0.001, at + 0.24);
-      osc.connect(oG).connect(out);
+      oG.gain.linearRampToValueAtTime(power * 0.95, at + 0.005);
+      oG.gain.exponentialRampToValueAtTime(0.001, at + 0.38);
+      osc.connect(oG).connect(rumbleEq);
       osc.start(at);
-      osc.stop(at + 0.28);
+      osc.stop(at + 0.42);
     }
+  };
+
+  // Heavy secondary boom wave (sound arriving from upper bends in the bolt)
+  const boomWave = (at, strength, panPos) => {
+    const p = ac.createStereoPanner();
+    p.pan.value = Math.max(-0.8, Math.min(0.8, panPos));
+    p.connect(rumbleEq);
+    p.connect(dryBus._reverb);
+
+    const src = ac.createBufferSource();
+    const lp = ac.createBiquadFilter();
+    const g = ac.createGain();
+    src.buffer = pink;
+    lp.type = 'lowpass';
+    lp.Q.value = 1.6;
+    lp.frequency.setValueAtTime(340 + Math.random() * 140, at);
+    lp.frequency.exponentialRampToValueAtTime(52, at + 1.4);
+    g.gain.setValueAtTime(0, at);
+    g.gain.linearRampToValueAtTime(strength * 1.15, at + 0.045);
+    g.gain.exponentialRampToValueAtTime(0.001, at + 1.55 + Math.random() * 0.6);
+    src.connect(lp).connect(g).connect(p);
+    src.start(at, Math.random() * 6);
+    src.stop(at + 2.3);
+
+    const sub = ac.createOscillator();
+    const subG = ac.createGain();
+    sub.type = 'sine';
+    sub.frequency.setValueAtTime(58 + Math.random() * 14, at);
+    sub.frequency.exponentialRampToValueAtTime(26, at + 0.95);
+    subG.gain.setValueAtTime(0, at);
+    subG.gain.linearRampToValueAtTime(strength * 0.72, at + 0.04);
+    subG.gain.exponentialRampToValueAtTime(0.001, at + 1.15);
+    sub.connect(subG).connect(p);
+    sub.start(at);
+    sub.stop(at + 1.2);
   };
 
   return {
     warm() { ready(); },
     setVolume(v) {
       volume = v;
-      if (master && ac) master.gain.setTargetAtTime(v ** 2, ac.currentTime, 0.05);
+      if (master && ac) master.gain.setTargetAtTime(gainFor(v), ac.currentTime, 0.05);
     },
     play(pan, strokes) {
       if (volume <= 0) return;
@@ -336,36 +399,47 @@ export function thunder() {
       panner.connect(dryBus);
       panner.connect(dryBus._reverb);
 
-      // Stepped-leader micro-crackle just ahead of the return stroke
-      snap(t0, panner, 0.28, false);
-      strokes.forEach((k, idx) => snap(t0 + k.t, panner, 0.95 * k.a, idx === 0));
+      // Stepped-leader micro-crackle + return stroke snaps
+      snap(t0, panner, 0.24, false);
+      strokes.forEach((k, idx) => snap(t0 + k.t, panner, 0.9 * k.a, idx === 0));
 
-      // Wide stereo rolling thunder (2 decorrelated low-end channels + sub-floor swell)
-      const delay = 0.08 + Math.random() * 0.26;
-      const len = 3.4 + Math.random() * 2.4;
+      // Immediate primary thunder boom + 2-3 staggered channel-bend booms rolling across the sky
+      const firstDelay = 0.05 + Math.random() * 0.12;
+      boomWave(t0 + firstDelay, 1.0, pan);
+      const waveCount = 2 + Math.floor(Math.random() * 2);
+      for (let w = 0; w < waveCount; w++) {
+        const wAt = t0 + 0.38 + w * (0.55 + Math.random() * 0.5);
+        const wPan = pan * 0.5 + (Math.random() - 0.5) * 0.9;
+        boomWave(wAt, 0.78 - w * 0.18, wPan);
+      }
+
+      // Long 5-7s stereo brown/pink rolling tail
+      const delay = 0.06;
+      const len = 4.8 + Math.random() * 2.2;
       const merger = ac.createChannelMerger(2);
       const rumbleOut = ac.createGain();
-      rumbleOut.gain.value = 1.05;
+      rumbleOut.gain.value = 1.25;
       merger.connect(rumbleOut);
-      rumbleOut.connect(panner);
+      rumbleOut.connect(rumbleEq);
+      rumbleOut.connect(dryBus._reverb);
 
       for (let ch = 0; ch < 2; ch++) {
         const src = ac.createBufferSource();
         const lp = ac.createBiquadFilter();
         const g = ac.createGain();
-        const chDelay = delay + ch * (0.025 + Math.random() * 0.05);
+        const chDelay = delay + ch * (0.03 + Math.random() * 0.06);
         src.buffer = brown;
         lp.type = 'lowpass';
-        lp.Q.value = 1.35;
-        lp.frequency.setValueAtTime(520 + Math.random() * 140, t0 + chDelay);
-        lp.frequency.exponentialRampToValueAtTime(54, t0 + chDelay + len);
+        lp.Q.value = 1.5;
+        lp.frequency.setValueAtTime(360 + Math.random() * 120, t0 + chDelay);
+        lp.frequency.exponentialRampToValueAtTime(48, t0 + chDelay + len);
 
         g.gain.setValueAtTime(0, t0);
         g.gain.setValueAtTime(0.0001, t0 + chDelay);
-        g.gain.linearRampToValueAtTime(0.95, t0 + chDelay + 0.08);
-        for (let t = t0 + chDelay + 0.08; t < t0 + chDelay + len - 0.35;) {
-          t += 0.14 + Math.random() * 0.42;
-          const swell = (0.28 + Math.random() * 0.72) * Math.exp(-(t - t0 - chDelay) / (len * 0.48));
+        g.gain.linearRampToValueAtTime(1.1, t0 + chDelay + 0.12);
+        for (let t = t0 + chDelay + 0.12; t < t0 + chDelay + len - 0.4;) {
+          t += 0.18 + Math.random() * 0.45;
+          const swell = (0.35 + Math.random() * 0.65) * Math.exp(-(t - t0 - chDelay) / (len * 0.52));
           g.gain.linearRampToValueAtTime(swell, t);
         }
         g.gain.linearRampToValueAtTime(0, t0 + chDelay + len);
@@ -373,20 +447,6 @@ export function thunder() {
         src.start(t0 + chDelay, Math.random() * 4.5);
         src.stop(t0 + chDelay + len + 0.1);
       }
-
-      // Deep sub-bass cloud boom (42 -> 28 Hz)
-      const sub = ac.createOscillator();
-      const subG = ac.createGain();
-      sub.type = 'sine';
-      sub.frequency.setValueAtTime(48, t0 + delay);
-      sub.frequency.exponentialRampToValueAtTime(28, t0 + delay + 1.3);
-      subG.gain.setValueAtTime(0, t0);
-      subG.gain.setValueAtTime(0.0001, t0 + delay);
-      subG.gain.linearRampToValueAtTime(0.42, t0 + delay + 0.09);
-      subG.gain.exponentialRampToValueAtTime(0.001, t0 + delay + 1.45);
-      sub.connect(subG).connect(panner);
-      sub.start(t0 + delay);
-      sub.stop(t0 + delay + 1.5);
     },
   };
 }
