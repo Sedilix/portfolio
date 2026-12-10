@@ -286,7 +286,7 @@ function start(canvas) {
     boom.warm?.();
     const r = canvas.getBoundingClientRect(), u = (e.clientX - r.left) / r.width, v = 1 - (e.clientY - r.top) / r.height;
     sky.strike(u, v).onStroke = (s) => {
-      boom.play(u * 2 - 1, s.strokes);
+      boom.play(u * 2 - 1, s.strokes, s, canvas.clientWidth, canvas.clientHeight);
       shake = 1;
       for (let i = 0; i < 8; i++) { const a = i * 0.785; splat(u, v, Math.cos(a) * 700, Math.sin(a) * 700, 0, 0.0025); }   // the shock pushes the glass
     };
